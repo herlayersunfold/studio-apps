@@ -509,6 +509,18 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
 .cup-row{flex-shrink:0;cursor:pointer}
 .cup-row.cup-showing{outline:2.5px solid #f5b400;outline-offset:1px}
 #cupBlink{position:absolute;pointer-events:none;z-index:5}
+
+/* ── Low stock from the Production Line ── */
+.stock-tag{display:inline-block;font-size:0.6rem;font-weight:800;letter-spacing:0.03em;padding:0.05rem 0.35rem;border-radius:999px;margin-left:0.3rem;vertical-align:middle;background:#fff3cd;color:#8a5a00;border:1px solid #e0b100}
+.stock-tag.out{background:#fde2e2;color:#870707;border-color:#870707}
+#stockBox{border:2px solid #e0b100;background:#fffbea;border-radius:8px;padding:0.5rem 0.6rem;margin:0 0 0.6rem;font-size:0.74rem}
+#stockBox .sb-title{font-weight:800;color:#8a5a00;margin-bottom:0.3rem}
+#stockBox .sb-row{border-top:1px dashed #e8d48a;padding:0.35rem 0}
+#stockBox .sb-row:first-of-type{border-top:none}
+#stockBox .sb-sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #999;vertical-align:middle;margin-right:0.25rem}
+#stockBox .sb-swap{font-family:inherit;font-size:0.68rem;font-weight:700;margin:0.2rem 0.25rem 0 0;padding:0.2rem 0.45rem;border-radius:5px;border:1.5px solid var(--red);background:#fff;color:var(--red);cursor:pointer}
+#stockBox .sb-swap:hover{background:var(--red);color:#fff}
+#stockPill{display:none;position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:900;background:#e0b100;color:#3b2600;font-weight:800;font-size:0.78rem;padding:0.35rem 0.8rem;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,0.2);cursor:pointer;border:none;font-family:inherit}
 </style>
 </head>
 <body>
@@ -529,7 +541,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-11-23a</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-11-29a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -1232,10 +1244,13 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
     </div>
     <div id="plBox" style="border:1px solid var(--border,#ddd);border-radius:6px;padding:0.6rem;margin:0 0 0.8rem">
       <div style="font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.3rem">🔗 Production Line (optional)</div>
-      <div class="small-note" style="margin:0 0 0.4rem">Sends each PDF, shopping list and cropped photo you export to the Production Line. A small window opens; sign in there with your PIN, and keep it open while you work.</div>
+      <div class="small-note" style="margin:0 0 0.4rem">Sends each PDF, shopping list and cropped photo you export to the Production Line, and checks its drill stock so low colors get flagged. A small window opens; sign in there with your PIN, and keep it open while you work.</div>
       <button class="btn btn-out" id="plLinkBtn" style="margin-top:0;width:100%">🔗 Link to Production Line</button>
       <label style="display:flex;gap:0.4rem;align-items:center;margin-top:0.4rem;font-size:0.75rem"><input type="checkbox" id="plAuto" checked> Send exports automatically while linked</label>
       <div class="small-note" id="plStatus" style="margin:0.4rem 0 0">Not linked.</div>
+      <button class="btn btn-out" id="plStockBtn" style="margin-top:0.45rem;width:100%" title="Ask the Production Line which drill colors are low or out">📦 Check Stock</button>
+      <label style="display:flex;gap:0.4rem;align-items:center;margin-top:0.4rem;font-size:0.75rem"><input type="checkbox" id="plAvoidLow"> Avoid low-stock colors in new patterns</label>
+      <div class="small-note" id="plStockStatus" style="margin:0.3rem 0 0">Stock: not checked yet.</div>
     </div>
     <div style="display:flex;gap:0.4rem;margin-bottom:0.4rem;font-size:0.72rem">
       <label style="flex:1;margin:0">Letter size
@@ -10795,6 +10810,126 @@ async function plAfterExport(label,payload){
 function plSendShoppingList(name,text){ try{ return plAfterExport('shopping list',{kind:'list',name,text}); }catch(e){} }
 function plSendImage(name,blob){ try{ if(!plLinked()) return; return plAfterExport('cropped photo',{kind:'image',name,blob}); }catch(e){} }
 function plSendPdf(name,pdf){ try{ if(!plLinked()) return; return plAfterExport('PDF',{kind:'pdf',name,blob:pdf.output('blob')}); }catch(e){} }
+
+// ── LOW STOCK FROM THE PRODUCTION LINE ──────────────────────────────────────
+// Asks Craft Bully's Studio Link window which drill colors are low or out
+// ({type:'cbStudioStockRequest'} → {type:'cbStudioStock', colors:[{code,shape,status,eta}]}),
+// tags them in the Color Legend, shows a "Low stock in this pattern" box with
+// the closest in-stock replacements (one tap swaps every drill), and can keep
+// low colors out of new patterns. The last answer is remembered on this device.
+const STOCK_KEY='plStock';
+let plStock=null; // {updated, received, hasOk, items:[{code,shape,status,eta}]}
+try{ plStock=JSON.parse(localStorage.getItem(STOCK_KEY)||'null'); }catch(e){}
+const plStockStatusEl=document.getElementById('plStockStatus')||document.createElement('div');
+const plStockBtn=document.getElementById('plStockBtn')||document.createElement('button');
+const plAvoidEl=document.getElementById('plAvoidLow')||{checked:false,addEventListener(){}};
+try{ plAvoidEl.checked=localStorage.getItem('plAvoidLow')==='1'; }catch(e){}
+plAvoidEl.addEventListener('change',()=>{ try{ localStorage.setItem('plAvoidLow',plAvoidEl.checked?'1':'0'); }catch(e){} });
+function stockShape(){ return drillMM===2.5?'square':'round'; }
+function stockNorm(c){ return String(c==null?'':c).trim().replace(/^DMC\s*/i,'').replace(/^D(?=\d)/i,'').toLowerCase(); }
+function stockItem(code){
+  if(!plStock||!plStock.items||(typeof appMode!=='undefined'&&appMode==='rhinestone')) return null;
+  const c=stockNorm(code), sh=stockShape();
+  return plStock.items.find(it=>stockNorm(it.code)===c&&(!it.shape||String(it.shape).toLowerCase()===sh))||null;
+}
+function stockIsLow(code){ const it=stockItem(code); return !!(it&&/^(low|out)$/i.test(it.status||'')); }
+function stockLab(hex){
+  const [R,G,B]=hexToRgb(hex).map(v=>{ v/=255; return v>0.04045?Math.pow((v+0.055)/1.055,2.4):v/12.92; });
+  const X=(R*0.4124+G*0.3576+B*0.1805)/0.95047, Y=R*0.2126+G*0.7152+B*0.0722, Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+  return [116*f(Y)-16,500*(f(X)-f(Y)),200*(f(Y)-f(Z))];
+}
+// Closest catalog colors that aren't low/out (and, if the Production Line sent its in-stock list, that are in stock).
+function stockSuggest(entry,n){
+  const L=stockLab(entry.hex), sh=stockShape();
+  const okSet=plStock&&plStock.hasOk?new Set(plStock.items.filter(it=>/^ok$/i.test(it.status||'')&&(!it.shape||String(it.shape).toLowerCase()===sh)).map(it=>stockNorm(it.code))):null;
+  return DMC_ENTRIES.filter(e=>stockNorm(e.code)!==stockNorm(entry.code)&&!stockIsLow(e.code)&&(!okSet||okSet.has(stockNorm(e.code))))
+    .map(e=>{ const l=stockLab(e.hex); return [Math.hypot(l[0]-L[0],l[1]-L[1],l[2]-L[2]),e]; })
+    .sort((a,b)=>a[0]-b[0]).slice(0,n||3).map(x=>x[1]);
+}
+function stockSwap(idx,entry){
+  pushHistory();
+  dmcMatches[idx]=entry; palette[idx]=hexToRgb(entry.hex);
+  buildLegend(getCurrentCounts()); redrawPreview();
+}
+function stockSummaryText(){
+  if(!plStock) return 'Stock: not checked yet.';
+  const sh=stockShape(); const mine=plStock.items.filter(it=>/^(low|out)$/i.test(it.status||'')&&(!it.shape||String(it.shape).toLowerCase()===sh));
+  const when=new Date(plStock.received||plStock.updated||Date.now()).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return `Stock (${sh}): ${mine.length?mine.map(it=>`${it.code}${/^out$/i.test(it.status)?' OUT':' low'}`).join(', '):'nothing low'} · checked ${when}`;
+}
+// Adds ⚠ tags to legend rows and the "Low stock in this pattern" box.
+function stockAnnotate(){
+  try{
+    const list=document.getElementById('legendList'); if(!list) return;
+    list.querySelectorAll('.stock-tag').forEach(t=>t.remove());
+    let box=document.getElementById('stockBox');
+    const pill=document.getElementById('stockPill');
+    const counts=indices.length?getCurrentCounts():[];
+    const low=[];
+    list.querySelectorAll('.leg-item').forEach(row=>{
+      const sw=row.querySelector('.leg-swatch[data-idx]'); if(!sw) return;
+      const i=+sw.dataset.idx, d=dmcMatches[i]; if(!d) return;
+      const it=stockItem(d.code); if(!it||!/^(low|out)$/i.test(it.status||'')) return;
+      const out=/^out$/i.test(it.status);
+      const tag=document.createElement('span'); tag.className='stock-tag'+(out?' out':''); tag.textContent=out?'⛔ OUT':'⚠ LOW';
+      tag.title=(out?'Out of stock':'Low stock')+' at the Production Line'+(it.eta?` — back ${it.eta}`:'');
+      (row.querySelector('.leg-sym')||row).appendChild(tag);
+      if(counts[i]>0) low.push({i,d,it,out,n:counts[i]});
+    });
+    if(!low.length){ if(box) box.style.display='none'; if(pill) pill.style.display='none'; return; }
+    if(!box){ box=document.createElement('div'); box.id='stockBox'; list.parentNode.insertBefore(box,list); }
+    const sym=document.getElementById('symSet').value;
+    box.style.display='block';
+    box.innerHTML=`<div class="sb-title">⚠ Low stock in this pattern (${stockShape()} drills)</div>`+low.map(x=>{
+      const sug=stockSuggest(x.d,3);
+      return `<div class="sb-row"><span class="sb-sw" style="background:${x.d.hex}"></span><b>${getSymbol(symbolRank[x.i],sym)} · ${dispCode(x.d)}</b> ${x.d.name} — <b>${x.out?'OUT':'low'}</b>${x.it.eta?`, back ${x.it.eta}`:''} · ${x.n.toLocaleString()} drills<br>
+        <span style="color:var(--muted)">Swap all to:</span> ${sug.map(e=>`<button type="button" class="sb-swap" data-idx="${x.i}" data-code="${e.code}" title="${e.name}"><span class="sb-sw" style="background:${e.hex}"></span>${dispCode(e)}</button>`).join('')||'<i>no in-stock match found</i>'}</div>`;
+    }).join('');
+    box.querySelectorAll('.sb-swap').forEach(b=>b.addEventListener('click',()=>{
+      const e=DMC_ENTRIES.find(z=>String(z.code)===b.dataset.code); if(e) stockSwap(+b.dataset.idx,e);
+    }));
+    if(pill){ pill.textContent=`⚠ ${low.length} low-stock color${low.length>1?'s':''} in this pattern`; pill.style.display='block'; }
+  }catch(e){}
+}
+// Hook into the legend so tags stay current.
+(function(){ const orig=buildLegend; buildLegend=function(){ const r=orig.apply(this,arguments); stockAnnotate(); return r; }; })();
+// Keep low colors out of new patterns when asked.
+(function(){ const orig=getActiveDmcEntries; getActiveDmcEntries=function(){ const all=orig.apply(this,arguments); if(!plAvoidEl.checked||!plStock) return all; const f=all.filter(e=>!stockIsLow(e.code)); return f.length?f:all; }; })();
+const plStockPending=new Map();
+function plRequestStock(manual){
+  if(!plLinked()){ if(manual) plStockStatusEl.textContent='Link to the Production Line first, then check stock. '+stockSummaryText(); return; }
+  const id='sk'+Date.now().toString(36)+(++plSeq);
+  plStockStatusEl.textContent='Checking stock…';
+  const t=setTimeout(()=>{ plStockPending.delete(id); plStockStatusEl.textContent='Stock not available from the Production Line yet (her Studio Link needs the stock update). '+(plStock?'Showing the last check. ':'')+(plStock?stockSummaryText():''); },15000);
+  plStockPending.set(id,t);
+  try{ plWin.postMessage({type:'cbStudioStockRequest',id,shape:stockShape()},PL_ORIGIN); }catch(e){ clearTimeout(t); plStockPending.delete(id); }
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==PL_ORIGIN||e.source!==plWin) return;
+  const d=e.data||{};
+  if(d.type==='cbStudioReady') setTimeout(()=>plRequestStock(false),400);
+  if(d.type!=='cbStudioStock') return;
+  const t=plStockPending.get(d.id); if(t){ clearTimeout(t); plStockPending.delete(d.id); }
+  if(!d.ok){ plStockStatusEl.textContent='Stock check failed: '+(d.message||'no reason given')+'. '+(plStock?stockSummaryText():''); return; }
+  const items=(Array.isArray(d.colors)?d.colors:[]).filter(c=>c&&c.code!=null).map(c=>({code:String(c.code),shape:c.shape?String(c.shape).toLowerCase():'',status:String(c.status||'low').toLowerCase(),eta:c.eta?String(c.eta):''}));
+  plStock={updated:d.updated||'',received:Date.now(),hasOk:items.some(it=>it.status==='ok'),items};
+  try{ localStorage.setItem(STOCK_KEY,JSON.stringify(plStock)); }catch(e){}
+  plStockStatusEl.textContent=stockSummaryText();
+  if(indices.length) buildLegend(getCurrentCounts()); else stockAnnotate();
+});
+plStockBtn.addEventListener('click',()=>plRequestStock(true));
+(function(){ const p=document.createElement('button'); p.type='button'; p.id='stockPill'; p.title='See the low-stock colors and swap them';
+  p.addEventListener('click',()=>{ if(window.__dock&&window.__dock.on&&!window.__dock.state.colors) window.__dock.toggle('colors'); const sec=document.getElementById('legendList')?.closest('.sb-section'); if(sec&&!sec.classList.contains('open')){ const tg=sec.querySelector('.sb-section-toggle'); if(tg) tg.click(); } const b=document.getElementById('stockBox'); if(b) setTimeout(()=>b.scrollIntoView({behavior:'smooth',block:'center'}),150); if(0) b.scrollIntoView({behavior:'smooth',block:'center'}); });
+  document.body.appendChild(p); })();
+plStockStatusEl.textContent=stockSummaryText();
+// Re-check when a new pattern appears (linked only, at most every 2 minutes); re-tag when the drill shape changes.
+(function(){ let lastKey='', lastShape=stockShape(), lastAsk=0;
+  setInterval(()=>{ try{
+    const k=indices.length+':'+gridW+'x'+gridH; const sh=stockShape();
+    if(sh!==lastShape){ lastShape=sh; plStockStatusEl.textContent=stockSummaryText(); if(indices.length) stockAnnotate(); }
+    if(k!==lastKey){ lastKey=k; if(indices.length){ stockAnnotate(); if(plLinked()&&Date.now()-lastAsk>120000){ lastAsk=Date.now(); plRequestStock(false); } } }
+  }catch(e){} },1500); })();
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
