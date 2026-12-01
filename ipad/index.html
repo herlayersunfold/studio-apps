@@ -671,6 +671,46 @@ body.dock-on.dock-split .multi-panel,body.dock-on.dock-split .cleanup-panel{top:
 #stockBox .sb-swap{font-family:inherit;font-size:0.68rem;font-weight:700;margin:0.2rem 0.25rem 0 0;padding:0.2rem 0.45rem;border-radius:5px;border:1.5px solid var(--red);background:#fff;color:var(--red);cursor:pointer}
 #stockBox .sb-swap:hover{background:var(--red);color:#fff}
 #stockPill{display:none;position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:900;background:#e0b100;color:#3b2600;font-weight:800;font-size:0.78rem;padding:0.35rem 0.8rem;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,0.2);cursor:pointer;border:none;font-family:inherit}
+
+/* ── Batch Upload & Customer Queue ── */
+.bq-setup-list{max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:5px;padding:0.25rem}
+.bq-srow{display:grid;grid-template-columns:44px 1fr;gap:0.35rem;align-items:center;padding:0.25rem;border-bottom:1px dashed var(--border)}
+.bq-srow:last-child{border-bottom:none}
+.bq-srow img{width:44px;height:44px;object-fit:cover;border-radius:4px;border:1px solid var(--border)}
+.bq-srow input[type=text]{width:100%;box-sizing:border-box;font-size:0.74rem;padding:0.15rem 0.3rem}
+.bq-srow .bq-sz{display:flex;gap:0.25rem;margin-top:0.2rem}
+.bq-srow .bq-sz input{width:5rem!important}
+.bq-srow .bq-sz select{font-size:0.7rem}
+.bq-group{margin-top:0.5rem}
+.bq-gtitle{font-size:0.66rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--red);margin-bottom:0.2rem;display:flex;justify-content:space-between;align-items:center;gap:0.3rem}
+.bq-row{display:flex;align-items:center;gap:0.35rem;padding:0.3rem;border:1px solid var(--border);border-radius:5px;margin-bottom:0.25rem;background:#fff;font-size:0.72rem}
+.bq-row.bq-open{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.bq-row .bq-nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bq-row .bq-sub{display:block;font-weight:400;color:var(--muted);font-size:0.64rem;white-space:normal}
+.bq-row .lib-btn{flex:none}
+.bq-tag{display:inline-block;font-size:0.6rem;font-weight:800;padding:0.05rem 0.35rem;border-radius:999px;border:1px solid var(--red);color:var(--red);background:#fff;margin-left:0.2rem;cursor:pointer}
+.bq-tag.vault{border-color:#555;color:#333}
+.bq-badge{display:inline-block;font-size:0.58rem;font-weight:800;padding:0.02rem 0.35rem;border-radius:999px;margin-left:0.35rem;vertical-align:middle;letter-spacing:0.03em}
+.bq-badge.bq-todo{background:#eee;color:#555}
+.bq-badge.bq-proof{background:#fff3cd;color:#8a5a00}
+.bq-badge.bq-approved{background:#870707;color:#fff}
+#bqBar{display:flex;flex-wrap:wrap;align-items:center;gap:0.4rem;background:#fff;border:2px solid var(--red);border-radius:6px;padding:0.4rem 0.6rem;margin-bottom:0.6rem;font-size:0.78rem}
+#bqBar .bq-where{font-weight:700;flex:1;min-width:180px}
+#bqBar .bq-where small{display:block;font-weight:400;color:var(--muted)}
+#bqBar button{font-family:inherit;font-size:0.74rem;font-weight:700;padding:0.3rem 0.6rem;border-radius:5px;border:1.5px solid var(--red);background:#fff;color:var(--red);cursor:pointer}
+#bqBar button.bq-main{background:var(--red);color:#fff}
+#bqBar button:disabled{opacity:0.4;cursor:default}
+#bqModal{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:2000;display:flex;align-items:center;justify-content:center}
+#bqModal .bq-card{background:#fff;border-radius:10px;padding:1rem 1.1rem;width:min(380px,92vw);box-shadow:0 10px 30px rgba(0,0,0,0.3);font-size:0.82rem}
+#bqModal h3{margin:0 0 0.5rem;color:var(--red);font-size:1rem}
+#bqModal .bq-choice{display:block;width:100%;text-align:left;margin:0.35rem 0;padding:0.55rem 0.7rem;border:2px solid var(--red);border-radius:7px;background:#fff;font-family:inherit;font-size:0.82rem;cursor:pointer}
+#bqModal .bq-choice b{color:var(--red)}
+#bqModal .bq-choice.sel{background:#fbeaea}
+#bqModal input{width:100%;box-sizing:border-box;margin-top:0.3rem;padding:0.35rem;font-size:0.85rem}
+#bqModal .bq-actions{display:flex;gap:0.4rem;justify-content:flex-end;margin-top:0.7rem}
+#bqModal .bq-actions button{font-family:inherit;font-weight:700;padding:0.4rem 0.8rem;border-radius:6px;border:1.5px solid var(--red);background:#fff;color:var(--red);cursor:pointer}
+#bqModal .bq-actions .bq-ok{background:var(--red);color:#fff}
+.bq-hide-create #bqNewWrap{display:none}
 </style>
 </head>
 <body>
@@ -691,7 +731,7 @@ body.dock-on.dock-split .multi-panel,body.dock-on.dock-split .cleanup-panel{top:
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">iPad build 2026-11-29b</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">iPad build 2026-11-30a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -711,6 +751,28 @@ body.dock-on.dock-split .multi-panel,body.dock-on.dock-split .cleanup-panel{top:
 
   <button type="button" class="btn btn-out" id="moreToolsBtn" style="display:none;margin-bottom:0.6rem" title="Opens Restrict Palette, Duplicate & Resize, Export PDF/Shopping List, Master Shopping List, Save & Load, and Magic Generate — everything not in the Quick Bar right now">☰ More Tools</button>
   <button type="button" class="btn btn-out" id="blankSlateBtn" style="margin-bottom:0.6rem" title="Closes whatever's currently open and returns to a completely empty canvas. Doesn't touch your saved project library — nothing gets deleted, this is purely about what's showing on screen right now.">🗑 Blank Slate</button>
+
+  <div class="sb-section bq-hide-create" id="batchQueueSection">
+    <div class="sec-label">Batch Upload &amp; Customer Queue</div>
+    <div class="small-note" id="bqIntro" style="margin-bottom:0.5rem">Batches are started on the laptop and show up here when you're signed in to Cloud Sync. Work them one by one: <b>✓ Ready for Proof</b> saves the design, downloads its canvas PNG and opens the next. After the customer approves, mark each <b>✓ Approved – Final</b> and send it to the Production Line (an order) or the File Vault.</div>
+    <div id="bqNewWrap">
+      <label class="btn btn-out" style="display:block;text-align:center;cursor:pointer;margin-bottom:0.4rem">📥 Choose all of the customer's images<input type="file" id="bqFiles" accept="image/*" multiple style="display:none"></label>
+      <div id="bqSetup" style="display:none">
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:0.3rem 0.4rem;align-items:center;font-size:0.75rem;margin-bottom:0.4rem">
+          <label style="margin:0">Customer #</label><input type="text" id="bqCustomer" maxlength="40" placeholder="e.g. 1042">
+          <label style="margin:0">Size (all)</label><div style="display:flex;gap:0.3rem"><input type="text" id="bqSizeAll" list="bqSizeList" value="12x16" style="width:5.5rem" title="Width x height in inches, e.g. 22x60"><select id="bqShapeAll"><option value="2.8">● Round</option><option value="2.5">■ Square</option></select><button type="button" class="lib-btn" id="bqApplyAll" title="Use this size and shape for every design below">Apply to all</button></div>
+        </div>
+        <datalist id="bqSizeList"><option value="12x12"><option value="12x16"><option value="16x12"><option value="16x20"><option value="20x16"><option value="18x24"><option value="24x18"><option value="22x36"><option value="36x22"><option value="22x60"><option value="60x22"><option value="12x36"><option value="36x12"></datalist>
+        <div id="bqSetupList" class="bq-setup-list"></div>
+        <div style="display:flex;gap:0.4rem;margin-top:0.45rem"><button type="button" class="btn" id="bqStart" style="flex:1">▶ Start batch</button><button type="button" class="btn btn-out" id="bqCancel" style="width:auto">Cancel</button></div>
+        <div class="small-note" id="bqSetupNote" style="margin:0.3rem 0 0"></div>
+      </div>
+    </div>
+    <div id="bqQueueWrap" style="margin-top:0.5rem">
+      <div style="display:flex;gap:0.3rem;align-items:center;font-size:0.75rem"><label style="margin:0;white-space:nowrap">Customer</label><select id="bqCustSel" style="flex:1"><option value="">No batches yet</option></select><button type="button" class="lib-btn" id="bqRefresh" title="Refresh the queue">↻</button></div>
+      <div id="bqQueue"></div>
+    </div>
+  </div>
 
   <div class="sb-section" id="importDesignSection">
     <div class="sec-label">Import Finished Design</div>
@@ -1270,6 +1332,7 @@ body.dock-on.dock-split .multi-panel,body.dock-on.dock-split .cleanup-panel{top:
     </div>
     <div id="cmpResults" style="display:flex;flex-wrap:wrap;gap:0.6rem"></div>
   </div>
+  <div id="bqBar" style="display:none"></div>
   <div id="statsBar" class="stats-bar" style="display:none"></div>
   <div id="cropPatternReadout" class="stats-bar" style="display:none"></div>
   <div id="canvasToolbar" class="canvas-toolbar" style="display:none">
@@ -1430,6 +1493,9 @@ body.dock-on.dock-split .multi-panel,body.dock-on.dock-split .cleanup-panel{top:
       <select id="projectStatusFilter" style="flex:1" title="Filter the list by status">
         <option value="all">All projects</option>
         <option value="in-progress">In progress only</option>
+        <option value="todo">Batch: To Do</option>
+        <option value="proof">Batch: Proof</option>
+        <option value="approved">Batch: Approved</option>
         <option value="completed">Completed only</option>
       </select>
     </div>
@@ -3659,15 +3725,35 @@ uploadZone.addEventListener('drop',e=>{e.preventDefault();uploadZone.classList.r
 fileInput.addEventListener('change',()=>{if(fileInput.files[0]){ window.__voiceNotes=[]; if(window.__renderVoiceNotes) window.__renderVoiceNotes(); loadFile(fileInput.files[0]); }});
 document.getElementById('reuploadInput').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0])});
 
+// Very large images (print-size artwork, e.g. 22x36 at 300dpi) are shrunk as they load so the
+// browser doesn't struggle. The pattern only needs a few hundred drills across, so nothing is lost.
+var BQ_MAX_SIDE=4096;
+function bigPhotoShrink(img,done){
+  try{
+    const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+    if(!w||!h||Math.max(w,h)<=BQ_MAX_SIDE) return done(img,undefined);
+    const k=BQ_MAX_SIDE/Math.max(w,h);
+    const c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>{
+      if(!b) return done(img,undefined);
+      const u=URL.createObjectURL(b); const im=new Image();
+      im.onload=()=>{ try{ if(img.src&&img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); }catch(e){} done(im,u); };
+      im.onerror=()=>{ URL.revokeObjectURL(u); done(img,undefined); };
+      im.src=u;
+    },'image/png');
+  }catch(e){ done(img,undefined); }
+}
+
 function loadFile(file){
   if(!file){ return; }
 
   // Surface real problems instead of failing silently: oversized files,
   // unreadable files, and formats the browser's <img> tag can't decode
   // (e.g. HEIC/HEIF, RAW, some TIFFs) used to just do nothing with no feedback.
-  const MAX_BYTES=40*1024*1024; // 40MB safety ceiling
+  const MAX_BYTES=150*1024*1024; // 150MB ceiling — very large images are shrunk as they load (see bigPhotoShrink)
   if(file.size>MAX_BYTES){
-    alert(`"${file.name}" is ${(file.size/1024/1024).toFixed(1)}MB, which is larger than this tool supports (40MB max).\n\nTry a smaller/compressed copy of the photo (most phone photos export well under this as a JPG).`);
+    alert(`"${file.name}" is ${(file.size/1024/1024).toFixed(1)}MB, which is larger than this tool supports (150MB max).\n\nTry a smaller/compressed copy of the photo (most phone photos export well under this as a JPG).`);
     return;
   }
 
@@ -3711,6 +3797,7 @@ function loadFile(file){
     if(typeof projectNameInput!=='undefined' && projectNameInput) projectNameInput.value='';
     const clientInputEl=document.getElementById('projectClient');
     if(clientInputEl) clientInputEl.value='';
+    if(window.__afterPhotoLoad){ const f=window.__afterPhotoLoad; window.__afterPhotoLoad=null; try{ f(); }catch(e){} }
   }
 
   // Fallback path: the classic FileReader + base64 data URL approach. Some
@@ -3730,7 +3817,7 @@ function loadFile(file){
       img2.onerror=()=>{
         alert(`"${file.name}" couldn't be decoded as an image by either method tried.\n\nIf it opens fine in your gallery app, try re-saving a copy from there (Share → Save a copy, or a small edit + save) — that often produces a version this browser can read. Otherwise try converting it to JPG.`);
       };
-      img2.onload=()=>finishLoad(img2,null);
+      img2.onload=()=>bigPhotoShrink(img2,(im,u)=>finishLoad(im,u===undefined?null:u));
       img2.src=e.target.result;
     };
     reader.readAsDataURL(file);
@@ -3757,7 +3844,7 @@ function loadFile(file){
     URL.revokeObjectURL(objectUrl);
     tryDataUrlFallback();
   };
-  img.onload=()=>finishLoad(img,objectUrl);
+  img.onload=()=>bigPhotoShrink(img,(im,u)=>finishLoad(im,u===undefined?objectUrl:u));
   img.src=objectUrl;
 }
 
@@ -9950,7 +10037,7 @@ function renderProjectLibrary(){
         toggleProjectStatus(it.id).then(()=>renderProjectLibrary())
           .catch(err=>alert('Could not update that project\'s status.\n\n'+err));
       });
-      nameEl.textContent=it.name;
+      nameEl.textContent=it.name; if(window.BQ_LABEL&&window.BQ_LABEL[it.status]){ const bb=document.createElement('span'); bb.className='bq-badge bq-'+it.status; bb.textContent=window.BQ_LABEL[it.status]; nameEl.appendChild(bb); }
       nameEl.title='Double-click to rename';
       nameEl.style.cursor='text';
       nameEl.addEventListener('dblclick',()=>{
@@ -10006,7 +10093,7 @@ function renderProjectLibrary(){
       row.querySelector('.lib-load').addEventListener('click',()=>{
         libGet(it.id).then(rec=>{
           if(rec&&rec.data){
-            projectNameInput.value=rec.name;
+            projectNameInput.value=rec.name; window.__bqLoadId=rec.id;
             const clientInput=document.getElementById('projectClient');
             if(clientInput) clientInput.value=rec.client||'';
             restoreProject(rec.data);
@@ -11084,6 +11171,474 @@ plStockStatusEl.textContent=stockSummaryText();
     if(sh!==lastShape){ lastShape=sh; plStockStatusEl.textContent=stockSummaryText(); if(indices.length) stockAnnotate(); }
     if(k!==lastKey){ lastKey=k; if(indices.length){ stockAnnotate(); if(plLinked()&&Date.now()-lastAsk>120000){ lastAsk=Date.now(); plRequestStock(false); } } }
   }catch(e){} },1500); })();
+
+
+// ── BATCH UPLOAD & CUSTOMER QUEUE ───────────────────────────────────────────
+// Each uploaded image becomes a Saved Project named "<customer> – <design>" with client = customer #.
+// Status moves To Do → Proof → Approved (rec.status, mirrored in data.batch.status so it syncs).
+// Ready for Proof saves + downloads the canvas PNG and opens the next To Do design. Approved designs are
+// routed to the Production Line (Craft Bully order #) or the File Vault and sent only when you press Send.
+// While a batch design is at To Do or Proof, the automatic Production Line / File Vault sending is held back.
+window.BQ_LABEL={todo:'TO DO',proof:'PROOF',approved:'APPROVED'};
+const BQ_STATUSES=['todo','proof','approved'];
+let currentBatch=null; // data.batch of the design open on screen (null when it isn't a batch design)
+const bq$=id=>document.getElementById(id);
+const bqSafe=s=>String(s||'').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim();
+const bqSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function bqHolding(){ return !!(currentBatch&&currentBatch.status!=='approved'); }
+function bqBusy(on,msg){ bqBusyFlag=on; const b=bq$('bqBar'); if(b&&on&&msg){ b.style.display='flex'; b.innerHTML=`<span class="bq-where">⏳ ${msg}</span>`; } if(!on) bqBarRender(); }
+let bqBusyFlag=false;
+
+// Hold back automatic sending for designs that aren't approved yet.
+(function(){
+  const origPl=plAfterExport;
+  plAfterExport=async function(label,payload){
+    if(bqHolding()){ try{ plSetStatus('Not sent: "'+(currentBatch.design||'this design')+'" is a batch design at '+(currentBatch.status==='todo'?'To Do':'Proof')+'. It goes out when you approve and send it.'); }catch(e){} return; }
+    return origPl.apply(this,arguments);
+  };
+  if(typeof window.vaultSave==='function'){
+    const origV=window.vaultSave;
+    window.vaultSave=function(kind,name,blob,force){
+      if(!force&&bqHolding()){ try{ const l=bq$('vaultLog'); if(l){ l.textContent='Not saved to the vault: this batch design is still at '+(currentBatch.status==='todo'?'To Do':'Proof')+'.'; l.style.color=''; } }catch(e){} return Promise.resolve(false); }
+      return origV.apply(this,arguments);
+    };
+  }
+})();
+
+// Keep the batch info inside every save (autosave included).
+(function(){
+  const origBuild=buildProjectData;
+  buildProjectData=function(){ const d=origBuild.apply(this,arguments); if(currentBatch) d.batch=Object.assign({},currentBatch,{pending:false}); return d; };
+  const origStop=stopAutoSave;
+  stopAutoSave=function(){ const r=origStop.apply(this,arguments); currentBatch=null; bqBarRender(); return r; };
+  const origRestore=restoreProject;
+  restoreProject=function(data){
+    const b=data&&data.batch;
+    if(b&&b.pending&&!(data.indices&&data.indices.length)){ bqOpenPending(data,window.__bqLoadId||b.id); window.__bqLoadId=null; return; }
+    const r=origRestore.apply(this,arguments);
+    currentBatch=b?Object.assign({},b,{id:window.__bqLoadId||b.id}):null;
+    window.__bqLoadId=null;
+    bqBarRender(); bqRenderQueue();
+    return r;
+  };
+  const origToggle=toggleProjectStatus;
+  toggleProjectStatus=function(id){
+    return libGet(id).then(rec=>{
+      if(!(rec&&rec.data&&rec.data.batch)) return origToggle(id);
+      const st=rec.status==='completed'?'approved':'completed';
+      return bqSetStatus(id,st).then(()=>st);
+    });
+  };
+})();
+
+// Canvas sizes typed like "22x60" (inches) → the Studio's size controls.
+function bqApplySize(sz,mm){
+  const m=String(sz||'').toLowerCase().replace(/\s/g,'').match(/^(\d+(?:\.\d+)?)[x×*](\d+(?:\.\d+)?)$/);
+  if(m){
+    const key=`${+m[1]}x${+m[2]}`;
+    const opt=[...sizePreset.options].find(o=>o.value===key);
+    if(opt){ sizePreset.value=key; }
+    else { sizePreset.value='custom'; customSizeDiv.style.display='block'; setCustomUnitMode('in'); bq$('custW').value=+m[1]; bq$('custH').value=+m[2]; }
+    sizePreset.dispatchEvent(new Event('change'));
+  }
+  if(mm===2.5||mm===2.8){ (mm===2.5?drillSquareBtn:drillRoundBtn).click(); }
+  updateSizeNote();
+}
+function bqSizeOfSettings(s){
+  s=s||{};
+  if(s.sizePreset&&s.sizePreset!=='custom') return s.sizePreset;
+  if(s.custW&&s.custH) return `${s.custW}x${s.custH}`;
+  return '';
+}
+
+// Clears whatever pattern is on screen (used before opening a To Do design that has no pattern yet).
+function bqClearCanvas(){
+  indices=[]; palette=[]; dmcMatches=[]; symbolRank={}; gridW=0; gridH=0;
+  try{ hiddenColors=new Set(); scatterCells=new Set(); hiddenColorCells={}; }catch(e){}
+  canvasWrap.style.display='none'; statsBar.style.display='none';
+  const tb=bq$('canvasToolbar'); if(tb) tb.style.display='none';
+  placeholder.style.display='';
+  try{ legendList.innerHTML=''; const sb=bq$('stockBox'); if(sb) sb.style.display='none'; const sp=bq$('stockPill'); if(sp) sp.style.display='none'; }catch(e){}
+  try{ resetHistory(); }catch(e){}
+}
+function bqDataUrlToFile(url,name){
+  const [h,b64]=url.split(','); const mime=(h.match(/data:([^;]+)/)||[])[1]||'image/jpeg';
+  const bin=atob(b64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  return new File([u],name,{type:mime});
+}
+function bqOpenPending(data,id){
+  const b=data.batch;
+  bqClearCanvas();
+  bqApplySize(b.size||bqSizeOfSettings(data.settings),b.drillMM||(data.settings&&data.settings.drillMM));
+  window.__afterPhotoLoad=()=>{
+    currentBatch=Object.assign({},b,{id});
+    projectNameInput.value=id;
+    const ci=bq$('projectClient'); if(ci) ci.value=b.customer||'';
+    startAutoSave(id);
+    bqBarRender(); bqRenderQueue();
+  };
+  if(!data.image){ window.__afterPhotoLoad(); window.__afterPhotoLoad=null; return; }
+  loadFile(bqDataUrlToFile(data.image,(b.design||'design')+'.jpg'));
+}
+
+// Opens a saved batch design by id and resolves once it's fully on screen.
+async function bqOpen(id){
+  if(autoSaveProjectId===id&&currentBatch&&(currentBatch.status==='todo'||indices.length)) return true;
+  if(autoSaveProjectId&&indices.length){ try{ silentAutoSave(); }catch(e){} await bqSleep(150); }
+  const rec=await libGet(id); if(!rec||!rec.data) return false;
+  const before=sourceImage;
+  window.__bqLoadId=rec.id;
+  projectNameInput.value=rec.name;
+  const ci=bq$('projectClient'); if(ci) ci.value=rec.client||'';
+  restoreProject(rec.data);
+  const pending=rec.data.batch&&rec.data.batch.pending&&!(rec.data.indices&&rec.data.indices.length);
+  const want=(rec.data.indices||[]).length;
+  for(let t=0;t<200;t++){
+    await bqSleep(60);
+    const imgOk=!rec.data.image||(sourceImage&&sourceImage!==before&&sourceImage.complete);
+    if(pending){ if(imgOk&&autoSaveProjectId===rec.id) break; }
+    else if(imgOk&&indices.length===want) break;
+  }
+  if(!pending) startAutoSave(rec.name);
+  if(!pending&&rec.data.batch) currentBatch=Object.assign({},rec.data.batch,{id:rec.id,status:rec.status||rec.data.batch.status});
+  bqBarRender(); bqRenderQueue();
+  return true;
+}
+
+// Saves a status (and any extra batch fields) onto a saved design.
+async function bqSetStatus(id,status,extra){
+  const rec=await libGet(id); if(!rec||!rec.data) return;
+  const b=Object.assign({},rec.data.batch||{},extra||{});
+  if(status) b.status=status;
+  rec.data.batch=b;
+  if(status) rec.status=status;
+  rec.savedAt=new Date().toISOString();
+  await libSave(rec);
+  if(id===autoSaveProjectId&&currentBatch) currentBatch=Object.assign({},b,{id});
+  try{ renderProjectLibrary(); }catch(e){}
+  bqBarRender(); bqRenderQueue();
+}
+
+// All of one customer's batch designs (full records), in upload order.
+async function bqCustomerRecords(customer){
+  const light=await libListLight();
+  const ids=light.filter(x=>(x.client||'').trim()===customer).map(x=>x.id);
+  const recs=(await Promise.all(ids.map(id=>libGet(id)))).filter(r=>r&&r.data&&r.data.batch);
+  recs.forEach(r=>{ if(!r.status) r.status=r.data.batch.status||'todo'; });
+  return recs.sort((a,b)=>(a.data.batch.n||0)-(b.data.batch.n||0)||String(a.name).localeCompare(String(b.name)));
+}
+async function bqCustomers(){
+  const light=await libListLight();
+  const set=new Set(light.filter(x=>BQ_STATUSES.includes(x.status)).map(x=>(x.client||'').trim()).filter(Boolean));
+  if(currentBatch&&currentBatch.customer) set.add(currentBatch.customer);
+  return [...set].sort();
+}
+
+// ── Exports used by the queue (no prompts, no automatic sending) ──
+function bqCanvasPngBlob(){
+  return new Promise(res=>{
+    const exportCellPx=parseInt(bq$('pngCellSize')?.value)||14, gap=1;
+    const off=document.createElement('canvas');
+    off.width=gridW*(exportCellPx+gap)+gap; off.height=gridH*(exportCellPx+gap)+gap;
+    const ctx=off.getContext('2d');
+    if(previewMode) renderPreview(ctx,exportCellPx); else renderGrid(ctx,gridW,gridH,exportCellPx,getGridLineColor());
+    drawWatermarks(ctx,0,0,off.width,off.height);
+    off.toBlob(b=>res(b),'image/png');
+  });
+}
+function bqCroppedPhotoBlob(){
+  return new Promise(res=>{
+    if(!sourceImage) return res(null);
+    let r=(currentPatternPhotoRegion&&regionMatchesGridShape(currentPatternPhotoRegion))?currentPatternPhotoRegion:(getWholeGridImageFraction()||{x:0,y:0,w:1,h:1});
+    const W=sourceImage.naturalWidth||sourceImage.width, H=sourceImage.naturalHeight||sourceImage.height;
+    const sx=Math.max(0,Math.round(r.x*W)), sy=Math.max(0,Math.round(r.y*H));
+    const sw=Math.max(1,Math.min(W-sx,Math.round(r.w*W))), sh=Math.max(1,Math.min(H-sy,Math.round(r.h*H)));
+    const c=document.createElement('canvas'); c.width=sw; c.height=sh;
+    c.getContext('2d').drawImage(sourceImage,sx,sy,sw,sh,0,0,sw,sh);
+    c.toBlob(b=>res(b),'image/png');
+  });
+}
+function bqShoppingText(title){
+  const [wIn,hIn]=getCanvasSizeIn(); const counts=getCurrentCounts();
+  const sorted=sortDmcShopping(palette.map((_,i)=>i).filter(i=>!hiddenColors.has(i)&&counts[i]>0));
+  const lines=[title,'-'.repeat(title.length),`Pattern size: ${gridW} x ${gridH}`,drillShapeLine(),`Drill type: ${sizeLabelFor(drillMM)} (${drillMM} mm)`,
+    `Finished size: ${Number(wIn).toFixed(1)} x ${Number(hIn).toFixed(1)}" (${inToCm(wIn)} x ${inToCm(hIn)} cm)`,`Total drills: ${(gridW*gridH).toLocaleString()}`,
+    '-'.repeat(20),`${sorted.length} colors`,'-'.repeat(20),'DMC (D)',
+    ...sorted.map(i=>{ const d=dmcMatches[i]; return `${dispCode(d,1)} (${d.name}): ${counts[i].toLocaleString()}`; })];
+  return lines.join('\n');
+}
+function bqDownload(blob,name){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function bqFileBase(rec){ const b=rec.data?rec.data.batch:rec; return bqSafe(b&&b.dest==='order'&&b.order?`Order ${b.order} – ${b.design||rec.name}`:(rec.name||rec.id)); }
+
+// ── Ready for Proof / Approved ──
+async function bqReadyForProof(){
+  if(!currentBatch||bqBusyFlag) return;
+  if(!indices.length){ alert('Generate this design first, then mark it Ready for Proof.'); return; }
+  const id=autoSaveProjectId||currentBatch.id;
+  currentBatch.status='proof';
+  const existing=await libGet(id);
+  const rec={id,name:id,savedAt:new Date().toISOString(),data:buildProjectData(),client:(existing&&existing.client)||currentBatch.customer,status:'proof'};
+  await libSave(rec);
+  try{ renderProjectLibrary(); }catch(e){}
+  const png=await bqCanvasPngBlob(); if(png) bqDownload(png,bqSafe(id)+'.png');
+  const recs=await bqCustomerRecords(currentBatch.customer);
+  const i=recs.findIndex(r=>r.id===id);
+  const next=recs.slice(i+1).concat(recs.slice(0,Math.max(0,i))).find(r=>r.status==='todo');
+  if(next){ await bqOpen(next.id); }
+  else { bqBarRender(); bqRenderQueue(); setTimeout(()=>alert('✓ Every design for '+currentBatch.customer+' is at Proof now. Send the proofs to the customer, then mark each one Approved – Final.'),300); }
+}
+function bqAskRoute(b){
+  return new Promise(res=>{
+    const m=document.createElement('div'); m.id='bqModal';
+    let dest=b.dest||'order';
+    m.innerHTML=`<div class="bq-card"><h3>✓ Approved – Final</h3><div style="margin-bottom:0.3rem"><b>${(b.design||'').replace(/</g,'&lt;')}</b> — is this a Craft Bully order?</div>
+      <button type="button" class="bq-choice" data-d="order"><b>🏭 Yes, it's a Craft Bully order</b><br><span style="color:var(--muted)">Goes to the Production Line with the order number</span></button>
+      <div id="bqOrderWrap"><label style="font-size:0.75rem">Craft Bully order #</label><input type="text" id="bqOrderIn" maxlength="30" value="${String(b.order||'').replace(/"/g,'&quot;')}"><label style="display:flex;gap:0.3rem;align-items:center;font-size:0.72rem;margin-top:0.3rem"><input type="checkbox" id="bqOrderAll" checked style="width:auto;margin:0"> Use this order # for this customer's other designs too</label></div>
+      <button type="button" class="bq-choice" data-d="vault"><b>📁 No, it goes to the File Vault</b><br><span style="color:var(--muted)">Not an order</span></button>
+      <div class="bq-actions"><button type="button" class="bq-cancel">Cancel</button><button type="button" class="bq-ok">Approve</button></div></div>`;
+    document.body.appendChild(m);
+    const sync=()=>{ m.querySelectorAll('.bq-choice').forEach(c=>c.classList.toggle('sel',c.dataset.d===dest)); m.querySelector('#bqOrderWrap').style.display=dest==='order'?'block':'none'; if(dest==='order') m.querySelector('#bqOrderIn').focus(); };
+    m.querySelectorAll('.bq-choice').forEach(c=>c.addEventListener('click',()=>{ dest=c.dataset.d; sync(); }));
+    const done=v=>{ m.remove(); res(v); };
+    m.querySelector('.bq-cancel').addEventListener('click',()=>done(null));
+    m.addEventListener('click',e=>{ if(e.target===m) done(null); });
+    m.querySelector('.bq-ok').addEventListener('click',()=>{
+      const order=m.querySelector('#bqOrderIn').value.trim();
+      if(dest==='order'&&!order){ m.querySelector('#bqOrderIn').focus(); m.querySelector('#bqOrderIn').style.borderColor='var(--red)'; return; }
+      done({dest,order:dest==='order'?order:'',all:dest==='order'&&m.querySelector('#bqOrderAll').checked});
+    });
+    sync();
+  });
+}
+async function bqApprove(id){
+  const rec=await libGet(id); if(!rec||!rec.data||!rec.data.batch) return;
+  if(rec.status==='todo'||(rec.data.batch.pending&&!(rec.data.indices||[]).length)){ alert('Make this design and mark it Ready for Proof first.'); return; }
+  const r=await bqAskRoute(rec.data.batch); if(!r) return;
+  if(id===autoSaveProjectId&&currentBatch){ currentBatch.status='approved'; currentBatch.dest=r.dest; currentBatch.order=r.order; }
+  await bqSetStatus(id,'approved',{dest:r.dest,order:r.order});
+  if(r.all){
+    const recs=await bqCustomerRecords(rec.data.batch.customer);
+    for(const o of recs){ if(o.id!==id&&!o.data.batch.order){ await bqSetStatus(o.id,null,{order:r.order,dest:o.data.batch.dest||'order'}); } }
+  }
+}
+async function bqSetRoute(id){
+  const rec=await libGet(id); if(!rec||!rec.data||!rec.data.batch) return;
+  const r=await bqAskRoute(rec.data.batch); if(!r) return;
+  await bqSetStatus(id,null,{dest:r.dest,order:r.order});
+}
+
+// ── Sending approved designs ──
+async function bqSendOne(rec){
+  const b=rec.data.batch;
+  if(b.dest==='vault'){
+    if(typeof window.vaultSave!=='function') throw new Error('the File Vault only works from your File Vault copy on the laptop');
+  } else if(!(typeof plLinked==='function'&&plLinked())) throw new Error('link the Production Line first (Production Line box, under Save)');
+  await bqOpen(rec.id);
+  if(!indices.length) throw new Error('this design has no pattern yet');
+  const base=bqFileBase(rec);
+  const photo=await bqCroppedPhotoBlob(), png=await bqCanvasPngBlob(), list=bqShoppingText(base);
+  if(b.dest==='vault'){
+    const ok1=await window.vaultSave('img',`${base} Photo.png`,photo,true);
+    const ok2=await window.vaultSave('img',`${base}.png`,png,true);
+    const ok3=await window.vaultSave('shop',`${base} Shopping List.txt`,new Blob([list],{type:'text/plain'}),true);
+    if(ok1===false||ok2===false||ok3===false) throw new Error((bq$('vaultLog')||{}).textContent||'the vault didn’t save every file');
+    await bqSetStatus(rec.id,null,{sentVault:Date.now()});
+  } else {
+    const extra={order:b.order,customer:b.customer,design:b.design,batch:true};
+    const r1=await plSend(Object.assign({kind:'image',role:'photo',name:`${base} Photo.png`,blob:photo},extra));
+    const r2=await plSend(Object.assign({kind:'list',name:`${base} Shopping List`,text:list},extra));
+    const r3=await plSend(Object.assign({kind:'image',role:'canvas',name:`${base}.png`,blob:png},extra));
+    const bad=[r1,r2,r3].find(x=>!x||!x.ok);
+    if(bad) throw new Error(bad&&bad.message||'the Production Line didn’t answer');
+    try{ plSetStatus('Sent '+base+' (photo, shopping list, canvas PNG).'); }catch(e){}
+    await bqSetStatus(rec.id,null,{sentPL:Date.now()});
+  }
+}
+async function bqSend(ids){
+  if(bqBusyFlag) return;
+  const back=autoSaveProjectId;
+  const fails=[]; let n=0;
+  for(const id of ids){
+    const rec=await libGet(id); if(!rec||!rec.data||!rec.data.batch) continue;
+    bqBusy(true,`Sending ${++n} of ${ids.length}: ${rec.name}…`);
+    try{ await bqSendOne(rec); }catch(e){ fails.push(rec.name+': '+(e&&e.message||e)); }
+  }
+  bqBusy(false);
+  if(back&&back!==autoSaveProjectId) await bqOpen(back);
+  alert(fails.length?`Sent ${ids.length-fails.length} of ${ids.length}.\n\nNot sent:\n• `+fails.join('\n• '):`✓ Sent ${ids.length} design${ids.length===1?'':'s'}.`);
+}
+async function bqDownloadProofs(customer){
+  if(bqBusyFlag) return;
+  const recs=(await bqCustomerRecords(customer)).filter(r=>r.status==='proof'||r.status==='approved'||r.status==='completed');
+  if(!recs.length){ alert('No designs at Proof yet for '+customer+'.'); return; }
+  const back=autoSaveProjectId; let n=0;
+  for(const r of recs){
+    bqBusy(true,`Downloading proof ${++n} of ${recs.length}: ${r.name}…`);
+    await bqOpen(r.id);
+    const png=await bqCanvasPngBlob(); if(png) bqDownload(png,bqSafe(r.id)+'.png');
+    await bqSleep(400);
+  }
+  bqBusy(false);
+  if(back&&back!==autoSaveProjectId) await bqOpen(back);
+}
+
+// ── Queue bar above the canvas ──
+async function bqBarRender(){
+  const bar=bq$('bqBar'); if(!bar||bqBusyFlag) return;
+  if(!currentBatch){ bar.style.display='none'; return; }
+  const b=currentBatch, id=autoSaveProjectId||b.id;
+  let pos='', recs=[];
+  try{ recs=await bqCustomerRecords(b.customer); const i=recs.findIndex(r=>r.id===id); pos=`${i+1} of ${recs.length}`; }catch(e){}
+  if(!currentBatch||bqBusyFlag) return;
+  const st=currentBatch.status||'todo';
+  const left=recs.filter(r=>r.status==='todo').length;
+  bar.style.display='flex';
+  bar.innerHTML=`<span class="bq-where">📋 ${String(b.customer).replace(/</g,'&lt;')} · ${String(b.design||id).replace(/</g,'&lt;')} <span class="bq-badge bq-${st}">${(BQ_LABEL[st]||st).toUpperCase()}</span>${b.dest&&st==='approved'?`<span class="bq-tag ${b.dest==='vault'?'vault':''}">${b.dest==='vault'?'Vault':'Order #'+String(b.order).replace(/</g,'&lt;')}</span>`:''}<small>Design ${pos}${left?` · ${left} still To Do`:' · none left To Do'}</small></span>
+    <button type="button" id="bqPrev" title="Previous design">◂</button><button type="button" id="bqNext" title="Next design">▸</button>
+    ${st==='todo'?'<button type="button" class="bq-main" id="bqReadyBtn">✓ Ready for Proof</button>':''}
+    ${st==='proof'?'<button type="button" id="bqReproofBtn" title="Saves your changes and downloads this proof PNG again">⬇ Update proof</button><button type="button" class="bq-main" id="bqApproveBtn">✓ Approved – Final</button>':''}
+    ${st==='approved'?`<button type="button" class="bq-main" id="bqSendBtn">${b.dest==='vault'?'📁 Send to File Vault':'🏭 Send to Production Line'}</button>`:''}`;
+  const go=d=>{ const i=recs.findIndex(r=>r.id===id); const t=recs[i+d]; if(t) bqOpen(t.id); };
+  const pv=bq$('bqPrev'), nx=bq$('bqNext');
+  const i=recs.findIndex(r=>r.id===id);
+  pv.disabled=i<=0; nx.disabled=i<0||i>=recs.length-1;
+  pv.onclick=()=>go(-1); nx.onclick=()=>go(1);
+  if(bq$('bqReadyBtn')) bq$('bqReadyBtn').onclick=bqReadyForProof;
+  if(bq$('bqReproofBtn')) bq$('bqReproofBtn').onclick=async()=>{ if(!indices.length) return; try{ silentAutoSave(); }catch(e){} const png=await bqCanvasPngBlob(); if(png) bqDownload(png,bqSafe(id)+'.png'); };
+  if(bq$('bqApproveBtn')) bq$('bqApproveBtn').onclick=()=>bqApprove(id);
+  if(bq$('bqSendBtn')) bq$('bqSendBtn').onclick=()=>bqSend([id]);
+  const tag=bar.querySelector('.bq-tag'); if(tag) tag.onclick=()=>bqSetRoute(id);
+}
+
+// ── Queue list in the sidebar ──
+async function bqRenderQueue(){
+  const sel=bq$('bqCustSel'), host=bq$('bqQueue'); if(!sel||!host) return;
+  let custs=[]; try{ custs=await bqCustomers(); }catch(e){ return; }
+  const want=(currentBatch&&currentBatch.customer)||sel.value||(()=>{ try{ return localStorage.getItem('bqCustomer')||''; }catch(e){ return ''; } })();
+  sel.innerHTML=custs.length?custs.map(c=>`<option value="${c.replace(/"/g,'&quot;')}">${c.replace(/</g,'&lt;')}</option>`).join(''):'<option value="">No batches yet</option>';
+  if(custs.includes(want)) sel.value=want;
+  const cust=sel.value;
+  if(!cust){ host.innerHTML=''; return; }
+  const recs=await bqCustomerRecords(cust);
+  const openId=autoSaveProjectId;
+  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const row=r=>{
+    const b=r.data.batch, st=r.status;
+    const sz=(b.size||bqSizeOfSettings(r.data.settings)||'')+(b.drillMM===2.5||(r.data.settings||{}).drillMM===2.5?' · Square':' · Round');
+    const sent=[b.sentPL?'✓ Sent to Production Line '+new Date(b.sentPL).toLocaleDateString([], {month:'short',day:'numeric'}):'',b.sentVault?'✓ In File Vault '+new Date(b.sentVault).toLocaleDateString([], {month:'short',day:'numeric'}):''].filter(Boolean).join(' · ');
+    const tag=st==='approved'||st==='completed'?`<span class="bq-tag ${b.dest==='vault'?'vault':''}" data-act="route" title="Change where this goes">${b.dest==='vault'?'Vault':'Order #'+esc(b.order)}</span>`:'';
+    let btns=`<button type="button" class="lib-btn" data-act="open">Open</button>`;
+    if(st==='proof') btns+=`<button type="button" class="lib-btn" data-act="approve" title="The customer approved and your final edit is done">✓ Approved</button>`;
+    if(st==='approved') btns+=`<button type="button" class="lib-btn" data-act="send">${b.dest==='vault'?'📁 Send':'🏭 Send'}</button>`;
+    return `<div class="bq-row${r.id===openId?' bq-open':''}" data-id="${esc(r.id).replace(/"/g,'&quot;')}"><span class="bq-nm" title="${esc(r.name).replace(/"/g,'&quot;')}">${esc(b.design||r.name)}${tag}<span class="bq-sub">${esc(sz)}${sent?' · '+esc(sent):''}</span></span>${btns}</div>`;
+  };
+  const groups=[['todo','To Do'],['proof','Proof'],['approved','Approved'],['completed','Completed']];
+  let html='';
+  groups.forEach(([k,label])=>{
+    const list=recs.filter(r=>r.status===k); if(!list.length) return;
+    let act='';
+    if(k==='proof') act=`<button type="button" class="lib-btn" data-gact="dlproofs" title="Downloads every proof for this customer as its own PNG">⬇ Download all proofs</button>`;
+    if(k==='approved'){ const unsent=list.filter(r=>!(r.data.batch.dest==='vault'?r.data.batch.sentVault:r.data.batch.sentPL)); if(unsent.length) act=`<button type="button" class="lib-btn" data-gact="sendall">Send all not sent (${unsent.length})</button>`; }
+    html+=`<div class="bq-group"><div class="bq-gtitle"><span>${label} (${list.length})</span>${act}</div>${list.map(row).join('')}</div>`;
+  });
+  host.innerHTML=html||'<div class="small-note">No designs for this customer.</div>';
+  host.querySelectorAll('.bq-row').forEach(el=>{
+    const id=el.dataset.id;
+    el.querySelectorAll('[data-act]').forEach(btn=>btn.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      const a=btn.dataset.act;
+      if(a==='open') bqOpen(id);
+      if(a==='approve') bqApprove(id);
+      if(a==='send') bqSend([id]);
+      if(a==='route') bqSetRoute(id);
+    }));
+  });
+  host.querySelectorAll('[data-gact]').forEach(btn=>btn.addEventListener('click',()=>{
+    if(btn.dataset.gact==='dlproofs') bqDownloadProofs(cust);
+    if(btn.dataset.gact==='sendall') bqSend(recs.filter(r=>r.status==='approved'&&!(r.data.batch.dest==='vault'?r.data.batch.sentVault:r.data.batch.sentPL)).map(r=>r.id));
+  }));
+}
+
+// ── Starting a batch ──
+let bqPicked=[];
+function bqShrinkToDataUrl(file,maxSide){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file); const img=new Image();
+    img.onload=()=>{
+      let w=img.naturalWidth,h=img.naturalHeight; const k=Math.min(1,maxSide/Math.max(w,h)); w=Math.round(w*k); h=Math.round(h*k);
+      const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);
+      URL.revokeObjectURL(url);
+      const t=document.createElement('canvas'); const tk=88/Math.max(w,h); t.width=Math.max(1,Math.round(w*tk)); t.height=Math.max(1,Math.round(h*tk)); t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+      res({data:c.toDataURL('image/jpeg',0.92),thumb:t.toDataURL('image/jpeg',0.8),w,h});
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('could not read '+file.name)); };
+    img.src=url;
+  });
+}
+function bqRenderSetup(){
+  const host=bq$('bqSetupList');
+  host.innerHTML=bqPicked.map((p,i)=>`<div class="bq-srow" data-i="${i}"><img src="${p.thumbUrl}" alt=""><div><input type="text" class="bq-dname" value="${p.design.replace(/"/g,'&quot;')}" maxlength="50" title="Design name"><div class="bq-sz"><input type="text" class="bq-dsize" list="bqSizeList" value="${p.size}" title="Width x height in inches"><select class="bq-dshape"><option value="2.8"${p.mm===2.8?' selected':''}>● Round</option><option value="2.5"${p.mm===2.5?' selected':''}>■ Square</option></select><button type="button" class="lib-btn bq-drm" title="Leave this image out">✕</button></div></div></div>`).join('');
+  host.querySelectorAll('.bq-srow').forEach(r=>{
+    const i=+r.dataset.i;
+    r.querySelector('.bq-dname').addEventListener('input',e=>bqPicked[i].design=e.target.value);
+    r.querySelector('.bq-dsize').addEventListener('input',e=>bqPicked[i].size=e.target.value);
+    r.querySelector('.bq-dshape').addEventListener('change',e=>bqPicked[i].mm=+e.target.value);
+    r.querySelector('.bq-drm').addEventListener('click',()=>{ bqPicked.splice(i,1); if(!bqPicked.length){ bq$('bqSetup').style.display='none'; } bqRenderSetup(); });
+  });
+  bq$('bqSetupNote').textContent=bqPicked.length?`${bqPicked.length} image${bqPicked.length===1?'':'s'}. Name each design (e.g. Design 1, Design 1 Edit).`:'';
+}
+bq$('bqFiles')?.addEventListener('change',e=>{
+  const files=[...(e.target.files||[])].filter(f=>/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name));
+  e.target.value='';
+  if(!files.length) return;
+  const sz=bq$('bqSizeAll').value.trim()||'12x16', mm=+bq$('bqShapeAll').value;
+  bqPicked.forEach(p=>{ try{ URL.revokeObjectURL(p.thumbUrl); }catch(e){} });
+  bqPicked=files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})).map(f=>({file:f,design:f.name.replace(/\.[^.]+$/,''),size:sz,mm,thumbUrl:URL.createObjectURL(f)}));
+  bq$('bqSetup').style.display='block';
+  bqRenderSetup();
+  bq$('bqCustomer').focus();
+});
+bq$('bqApplyAll')?.addEventListener('click',()=>{ const sz=bq$('bqSizeAll').value.trim(), mm=+bq$('bqShapeAll').value; bqPicked.forEach(p=>{ if(sz) p.size=sz; p.mm=mm; }); bqRenderSetup(); });
+bq$('bqCancel')?.addEventListener('click',()=>{ bqPicked.forEach(p=>{ try{ URL.revokeObjectURL(p.thumbUrl); }catch(e){} }); bqPicked=[]; bq$('bqSetup').style.display='none'; });
+bq$('bqStart')?.addEventListener('click',async()=>{
+  const customer=bqSafe(bq$('bqCustomer').value);
+  if(!customer){ bq$('bqCustomer').focus(); bq$('bqCustomer').style.borderColor='var(--red)'; return; }
+  if(!bqPicked.length) return;
+  const bad=bqPicked.find(p=>!/^\d+(\.\d+)?\s*[x×*]\s*\d+(\.\d+)?$/i.test(String(p.size).trim()));
+  if(bad){ alert(`"${bad.design}" has a size I can't read: "${bad.size}". Type it like 22x60 (inches).`); return; }
+  const startBtn=bq$('bqStart'); startBtn.disabled=true;
+  const made=[];
+  try{
+    let n=Date.now();
+    for(let i=0;i<bqPicked.length;i++){
+      const p=bqPicked[i];
+      bq$('bqSetupNote').textContent=`Saving ${i+1} of ${bqPicked.length}…`;
+      const design=bqSafe(p.design)||('Design '+(i+1));
+      let id=`${customer} – ${design}`, k=2;
+      while(await libGet(id)) id=`${customer} – ${design} (${k++})`;
+      const img=await bqShrinkToDataUrl(p.file,typeof BQ_MAX_SIDE!=='undefined'?BQ_MAX_SIDE:8000);
+      const size=String(p.size).toLowerCase().replace(/\s/g,'').replace(/[×*]/,'x');
+      const [w,h]=size.split('x').map(Number); const preset=[...sizePreset.options].some(o=>o.value===size);
+      const batch={id,customer,design,n:n+i,size,drillMM:p.mm,status:'todo',pending:true,dest:'',order:''};
+      const data={app:'diamond-art-studio',version:1,savedAt:new Date().toISOString(),image:img.data,crop:{zoom:1,panX:0,panY:0},
+        settings:{sizePreset:preset?size:'custom',custW:w,custH:h,customUnitMode:'in',drillMM:p.mm},grid:{gridW:0,gridH:0},palette:[],dmcMatches:[],symbolRank:{},indices:[],batch};
+      await libSave({id,name:id,savedAt:data.savedAt,data,client:customer,status:'todo'});
+      made.push(id);
+    }
+  }catch(err){ alert('Could not save every image: '+(err&&err.message||err)+(made.length?`\n\n${made.length} were saved and are in the queue.`:'')); }
+  startBtn.disabled=false;
+  bqPicked.forEach(p=>{ try{ URL.revokeObjectURL(p.thumbUrl); }catch(e){} }); bqPicked=[];
+  bq$('bqSetup').style.display='none'; bq$('bqCustomer').value='';
+  try{ localStorage.setItem('bqCustomer',customer); }catch(e){}
+  try{ renderProjectLibrary(); }catch(e){}
+  if(made.length){ const sel=bq$('bqCustSel'); await bqRenderQueue(); if(sel){ sel.value=customer; } await bqOpen(made[0]); }
+});
+bq$('bqCustSel')?.addEventListener('change',e=>{ try{ localStorage.setItem('bqCustomer',e.target.value); }catch(err){} bqRenderQueue(); });
+bq$('bqRefresh')?.addEventListener('click',()=>bqRenderQueue());
+setTimeout(bqRenderQueue,800);
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
