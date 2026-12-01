@@ -582,7 +582,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-11-30b</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-01a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -11367,6 +11367,31 @@ async function bqBarRender(){
   const tag=bar.querySelector('.bq-tag'); if(tag) tag.onclick=()=>bqSetRoute(id);
 }
 
+// ── Duplicates & deleting ──
+let bqDupIds=new Set();
+function bqFindDuplicates(recs){
+  const rank={completed:4,approved:3,proof:2,todo:1};
+  const groups={};
+  recs.forEach(r=>{ const k=String(r.data.batch.design||r.name).trim().toLowerCase(); (groups[k]=groups[k]||[]).push(r); });
+  const del=[]; bqDupIds=new Set();
+  Object.values(groups).forEach(g=>{
+    if(g.length<2) return;
+    g.forEach(r=>bqDupIds.add(r.id));
+    g.sort((a,b)=>(rank[b.status]||0)-(rank[a.status]||0)||((b.data.indices||[]).length?1:0)-((a.data.indices||[]).length?1:0)||(a.data.batch.n||0)-(b.data.batch.n||0)||String(a.id).length-String(b.id).length);
+    del.push(...g.slice(1));
+  });
+  return del;
+}
+async function bqDelete(ids,question){
+  if(!ids.length||bqBusyFlag) return;
+  if(!confirm(question)) return;
+  for(const id of ids){
+    try{ await libDelete(id); if(autoSaveProjectId===id) stopAutoSave(); }catch(e){ alert('Could not delete '+id+'.\n\n'+e); break; }
+  }
+  try{ renderProjectLibrary(); }catch(e){}
+  bqRenderQueue(); bqBarRender();
+}
+
 // ── Queue list in the sidebar ──
 async function bqRenderQueue(){
   const sel=bq$('bqCustSel'), host=bq$('bqQueue'); if(!sel||!host) return;
@@ -11385,12 +11410,15 @@ async function bqRenderQueue(){
     const sent=[b.sentPL?'✓ Sent to Production Line '+new Date(b.sentPL).toLocaleDateString([], {month:'short',day:'numeric'}):'',b.sentVault?'✓ In File Vault '+new Date(b.sentVault).toLocaleDateString([], {month:'short',day:'numeric'}):''].filter(Boolean).join(' · ');
     const tag=st==='approved'||st==='completed'?`<span class="bq-tag ${b.dest==='vault'?'vault':''}" data-act="route" title="Change where this goes">${b.dest==='vault'?'Vault':'Order #'+esc(b.order)}</span>`:'';
     let btns=`<button type="button" class="lib-btn" data-act="open">Open</button>`;
+    const dupTag=bqDupIds.has(r.id)?'<span class="bq-tag vault" title="Same design name as another one for this customer">duplicate</span>':'';
     if(st==='proof') btns+=`<button type="button" class="lib-btn" data-act="approve" title="The customer approved and your final edit is done">✓ Approved</button>`;
     if(st==='approved') btns+=`<button type="button" class="lib-btn" data-act="send">${b.dest==='vault'?'📁 Send':'🏭 Send'}</button>`;
-    return `<div class="bq-row${r.id===openId?' bq-open':''}" data-id="${esc(r.id).replace(/"/g,'&quot;')}"><span class="bq-nm" title="${esc(r.name).replace(/"/g,'&quot;')}">${esc(b.design||r.name)}${tag}<span class="bq-sub">${esc(sz)}${sent?' · '+esc(sent):''}</span></span>${btns}</div>`;
+    btns+=`<button type="button" class="lib-btn" data-act="del" title="Delete this design">🗑</button>`;
+    return `<div class="bq-row${r.id===openId?' bq-open':''}" data-id="${esc(r.id).replace(/"/g,'&quot;')}"><span class="bq-nm" title="${esc(r.name).replace(/"/g,'&quot;')}">${esc(b.design||r.name)}${tag}${dupTag}<span class="bq-sub">${esc(sz)}${sent?' · '+esc(sent):''}</span></span>${btns}</div>`;
   };
   const groups=[['todo','To Do'],['proof','Proof'],['approved','Approved'],['completed','Completed']];
-  let html='';
+  const dupDel=bqFindDuplicates(recs);
+  let html=dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'';
   groups.forEach(([k,label])=>{
     const list=recs.filter(r=>r.status===k); if(!list.length) return;
     let act='';
@@ -11408,10 +11436,12 @@ async function bqRenderQueue(){
       if(a==='approve') bqApprove(id);
       if(a==='send') bqSend([id]);
       if(a==='route') bqSetRoute(id);
+      if(a==='del') bqDelete([id],`Delete "${(recs.find(x=>x.id===id)||{}).name||id}"? This can't be undone.`);
     }));
   });
   host.querySelectorAll('[data-gact]').forEach(btn=>btn.addEventListener('click',()=>{
     if(btn.dataset.gact==='dlproofs') bqDownloadProofs(cust);
+    if(btn.dataset.gact==='dedupe') bqDelete(dupDel.map(r=>r.id),`Delete ${dupDel.length} duplicate${dupDel.length===1?'':'s'}?\n\n• `+dupDel.map(r=>r.data.batch.design+' ('+(BQ_LABEL[r.status]||r.status)+')').join('\n• ')+`\n\nOne of each design is kept. This can't be undone.`);
     if(btn.dataset.gact==='sendall') bqSend(recs.filter(r=>r.status==='approved'&&!(r.data.batch.dest==='vault'?r.data.batch.sentVault:r.data.batch.sentPL)).map(r=>r.id));
   }));
 }
@@ -11463,12 +11493,22 @@ bq$('bqStart')?.addEventListener('click',async()=>{
   if(!bqPicked.length) return;
   const bad=bqPicked.find(p=>!/^\d+(\.\d+)?\s*[x×*]\s*\d+(\.\d+)?$/i.test(String(p.size).trim()));
   if(bad){ alert(`"${bad.design}" has a size I can't read: "${bad.size}". Type it like 22x60 (inches).`); return; }
-  const startBtn=bq$('bqStart'); startBtn.disabled=true;
+  const startBtn=bq$('bqStart');
+  if(startBtn.disabled) return;
+  startBtn.disabled=true;
+  // Already in this customer's queue? Skip those so a second upload doesn't make duplicates.
+  let skip=new Set();
+  try{
+    const have=new Set((await bqCustomerRecords(customer)).map(r=>String(r.data.batch.design||'').trim().toLowerCase()));
+    const again=bqPicked.filter(p=>have.has((bqSafe(p.design)||'').toLowerCase()));
+    if(again.length&&confirm(`${again.length} of these designs ${again.length===1?'is':'are'} already in ${customer}'s queue:\n\n• ${again.map(p=>p.design).join('\n• ')}\n\nOK = skip ${again.length===1?'it':'them'} (recommended)\nCancel = add ${again.length===1?'it':'them'} again as copies`)) again.forEach(p=>skip.add(p));
+  }catch(e){}
   const made=[];
   try{
     let n=Date.now();
     for(let i=0;i<bqPicked.length;i++){
       const p=bqPicked[i];
+      if(skip.has(p)) continue;
       bq$('bqSetupNote').textContent=`Saving ${i+1} of ${bqPicked.length}…`;
       const design=bqSafe(p.design)||('Design '+(i+1));
       let id=`${customer} – ${design}`, k=2;
