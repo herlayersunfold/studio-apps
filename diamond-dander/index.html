@@ -562,6 +562,23 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
 #bqModal .bq-actions button{font-family:inherit;font-weight:700;padding:0.4rem 0.8rem;border-radius:6px;border:1.5px solid var(--red);background:#fff;color:var(--red);cursor:pointer}
 #bqModal .bq-actions .bq-ok{background:var(--red);color:#fff}
 .bq-hide-create #bqNewWrap{display:none}
+
+/* ── Artwork → DMC colors ── */
+.aw-box{border:1.5px solid var(--red);border-radius:7px;padding:0.55rem 0.6rem;margin-top:0.6rem;background:#fff}
+.aw-head{font-weight:800;color:var(--red);font-size:0.8rem;margin-bottom:0.2rem}
+.aw-row{display:flex;align-items:center;gap:0.4rem;font-size:0.72rem;margin-bottom:0.4rem}
+.aw-row input[type=range]{flex:1}
+.aw-row .val{min-width:4.6rem;text-align:right;font-weight:700;color:var(--red)}
+.aw-banner{background:#fff3cd;border:1px solid #e0b100;color:#5a3d00;border-radius:5px;padding:0.35rem 0.5rem;font-size:0.72rem;font-weight:700;margin-top:0.4rem}
+.aw-tools{display:flex;gap:0.3rem;margin-bottom:0.3rem}
+.aw-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.25rem;max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:5px;padding:0.25rem}
+.aw-item{display:flex;align-items:center;gap:0.3rem;font-size:0.66rem;line-height:1.15;padding:0.2rem 0.25rem;border:1px solid var(--border);border-radius:4px;cursor:pointer;min-width:0}
+.aw-item input{margin:0;flex:none;width:auto}
+.aw-item .aw-sw{width:16px;height:16px;border-radius:3px;border:1px solid #888;flex:none}
+.aw-item span.aw-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.aw-item small{display:block;color:#8a5a00;font-weight:700}
+.aw-item.off{opacity:0.4}
+.bq-colors-list{max-height:55vh;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:0.25rem;margin:0.4rem 0}
 </style>
 </head>
 <body>
@@ -582,7 +599,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-01b</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-01c</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -614,6 +631,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
           <label style="margin:0">Size (all)</label><div style="display:flex;gap:0.3rem"><input type="text" id="bqSizeAll" list="bqSizeList" value="12x16" style="width:5.5rem" title="Width x height in inches, e.g. 22x60"><select id="bqShapeAll"><option value="2.8">● Round</option><option value="2.5">■ Square</option></select><button type="button" class="lib-btn" id="bqApplyAll" title="Use this size and shape for every design below">Apply to all</button></div>
         </div>
         <datalist id="bqSizeList"><option value="12x12"><option value="12x16"><option value="16x12"><option value="16x20"><option value="20x16"><option value="18x24"><option value="24x18"><option value="22x36"><option value="36x22"><option value="22x60"><option value="60x22"><option value="12x36"><option value="36x12"></datalist>
+        <label style="display:flex;gap:0.35rem;align-items:flex-start;font-size:0.72rem;margin:0 0 0.4rem"><input type="checkbox" id="bqSuggest" checked style="width:auto;margin:0.1rem 0 0"> <span>🎨 Suggest colors for each design (Artwork → DMC). You approve them when you open each design.</span></label>
         <div id="bqSetupList" class="bq-setup-list"></div>
         <div style="display:flex;gap:0.4rem;margin-top:0.45rem"><button type="button" class="btn" id="bqStart" style="flex:1">▶ Start batch</button><button type="button" class="btn btn-out" id="bqCancel" style="width:auto">Cancel</button></div>
         <div class="small-note" id="bqSetupNote" style="margin:0.3rem 0 0"></div>
@@ -784,6 +802,20 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
         <div id="syncPhotoPickActions"></div>
       </div>
       <button type="button" class="crop-change-btn" id="exportCroppedPhotoBtn" style="margin-top:0.4rem" title="Downloads the actual photo pixels behind your current crop — whatever you've set up in Pan & Zoom/Crop Box before generating, or the exact area your pattern uses (including any Crop Pattern trims) once you have">⬇ Export Cropped Photo</button>
+      <div class="aw-box" id="awBox">
+        <div class="aw-head">🎨 Artwork → DMC Colors</div>
+        <div class="small-note" style="margin:0 0 0.4rem">Finds the DMC colors this artwork really uses (same as your Artwork → DMC tool), then generates the canvas with only those colors.</div>
+        <div class="aw-row"><label for="awMax">Max colors</label><input type="range" id="awMax" min="1" max="447" value="63" step="1"><span class="val" id="awMaxVal">63 · auto</span></div>
+        <button type="button" class="btn btn-out" id="awAnalyzeBtn">🎨 Suggest colors from this photo</button>
+        <div id="awResult" style="display:none">
+          <div id="awBanner" class="aw-banner" style="display:none"></div>
+          <div class="small-note" id="awSummary" style="margin:0.35rem 0"></div>
+          <div class="aw-tools"><button type="button" class="lib-btn" id="awAllBtn">Check all</button><button type="button" class="lib-btn" id="awCopyBtn" title="Copy the checked DMC numbers">Copy numbers</button></div>
+          <div class="aw-grid" id="awGrid"></div>
+          <button type="button" class="btn" id="awGenBtn" style="margin-top:0.45rem">✨ Generate from these colors</button>
+          <button type="button" class="btn btn-out btn-sm" id="awUseBtn" style="margin-top:0.35rem;width:100%">Use as Restrict Palette only</button>
+        </div>
+      </div>
       <div class="scan-panel">
         <button class="btn btn-out" id="scanPhotoBtn" style="margin-top:0.6rem">🔍 Scan Photo &amp; Suggest Settings</button>
         <div id="magicGenerateWrapper">
@@ -11127,6 +11159,7 @@ function bqOpenPending(data,id){
     projectNameInput.value=id;
     const ci=bq$('projectClient'); if(ci) ci.value=b.customer||'';
     startAutoSave(id);
+    if(b.suggested&&b.suggested.codes&&b.suggested.codes.length&&!b.colorsApproved&&!data.restrictPaletteEnabled) awShow(b.suggested,true);
     bqBarRender(); bqRenderQueue();
   };
   if(!data.image){ window.__afterPhotoLoad(); window.__afterPhotoLoad=null; return; }
@@ -11182,7 +11215,7 @@ function bqLight(v){
   const d=v.data, s=d.settings||{};
   return {id:v.id,name:v.name,client:v.client,status:v.status||d.batch.status||'todo',
     data:{batch:Object.assign({},d.batch),settings:{sizePreset:s.sizePreset,custW:s.custW,custH:s.custH,drillMM:s.drillMM},
-      restrictPaletteEnabled:!!d.restrictPaletteEnabled,restrictedCodes:(d.restrictedCodes||[]).slice(),indices:{length:(d.indices||[]).length}}};
+      restrictPaletteEnabled:!!d.restrictPaletteEnabled,restrictedCodes:(d.restrictedCodes||[]).slice(),indices:{length:(d.indices||[]).length},usedCodes:(d.dmcMatches||[]).map(m=>m&&m.code).filter(Boolean)}};
 }
 function bqIndexLoad(){
   if(bqIndex) return Promise.resolve(bqIndex);
@@ -11454,7 +11487,8 @@ async function bqRenderQueue(){
   const row=r=>{
     const b=r.data.batch, st=r.status;
     const sz=(b.size||bqSizeOfSettings(r.data.settings)||'')+(b.drillMM===2.5||(r.data.settings||{}).drillMM===2.5?' · Square':' · Round');
-    const sent=[b.sentPL?'✓ Sent to Production Line '+new Date(b.sentPL).toLocaleDateString([], {month:'short',day:'numeric'}):'',b.sentVault?'✓ In File Vault '+new Date(b.sentVault).toLocaleDateString([], {month:'short',day:'numeric'}):''].filter(Boolean).join(' · ');
+    const needOk=st==='todo'&&b.suggested&&b.suggested.codes&&b.suggested.codes.length&&!b.colorsApproved&&!r.data.restrictPaletteEnabled;
+    const sent=[needOk?'🎨 colors need approval':'',b.sentPL?'✓ Sent to Production Line '+new Date(b.sentPL).toLocaleDateString([], {month:'short',day:'numeric'}):'',b.sentVault?'✓ In File Vault '+new Date(b.sentVault).toLocaleDateString([], {month:'short',day:'numeric'}):''].filter(Boolean).join(' · ');
     const tag=st==='approved'||st==='completed'?`<span class="bq-tag ${b.dest==='vault'?'vault':''}" data-act="route" title="Change where this goes">${b.dest==='vault'?'Vault':'Order #'+esc(b.order)}</span>`:'';
     let btns=`<button type="button" class="lib-btn" data-act="open">Open</button>`;
     const dupTag=bqDupIds.has(r.id)?'<span class="bq-tag vault" title="Same design name as another one for this customer">duplicate</span>':'';
@@ -11465,7 +11499,7 @@ async function bqRenderQueue(){
   };
   const groups=[['todo','To Do'],['proof','Proof'],['approved','Approved'],['completed','Completed']];
   const dupDel=bqFindDuplicates(recs);
-  let html=dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'';
+  let html=`<div class="bq-group"><button type="button" class="lib-btn" data-gact="allcolors" style="width:100%">🎨 All colors for ${esc(cust)}</button></div>`+(dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'');
   groups.forEach(([k,label])=>{
     const list=recs.filter(r=>r.status===k); if(!list.length) return;
     let act='';
@@ -11489,6 +11523,7 @@ async function bqRenderQueue(){
   host.querySelectorAll('[data-gact]').forEach(btn=>btn.addEventListener('click',()=>{
     if(btn.dataset.gact==='dlproofs') bqDownloadProofs(cust);
     if(btn.dataset.gact==='dedupe') bqDelete(dupDel.map(r=>r.id),`Delete ${dupDel.length} duplicate${dupDel.length===1?'':'s'}?\n\n• `+dupDel.map(r=>r.data.batch.design+' ('+(BQ_LABEL[r.status]||r.status)+')').join('\n• ')+`\n\nOne of each design is kept. This can't be undone.`);
+    if(btn.dataset.gact==='allcolors') bqShowCustomerColors(cust);
     if(btn.dataset.gact==='sendall') bqSend(recs.filter(r=>r.status==='approved'&&!(r.data.batch.dest==='vault'?r.data.batch.sentVault:r.data.batch.sentPL)).map(r=>r.id));
   }));
 }
@@ -11503,7 +11538,7 @@ function bqShrinkToDataUrl(file,maxSide){
       const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);
       URL.revokeObjectURL(url);
       const t=document.createElement('canvas'); const tk=88/Math.max(w,h); t.width=Math.max(1,Math.round(w*tk)); t.height=Math.max(1,Math.round(h*tk)); t.getContext('2d').drawImage(c,0,0,t.width,t.height);
-      res({data:c.toDataURL('image/jpeg',0.92),thumb:t.toDataURL('image/jpeg',0.8),w,h});
+      res({data:c.toDataURL('image/jpeg',0.92),thumb:t.toDataURL('image/jpeg',0.8),w,h,canvas:c});
     };
     img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('could not read '+file.name)); };
     img.src=url;
@@ -11563,7 +11598,9 @@ bq$('bqStart')?.addEventListener('click',async()=>{
       const img=await bqShrinkToDataUrl(p.file,typeof BQ_MAX_SIDE!=='undefined'?BQ_MAX_SIDE:8000);
       const size=String(p.size).toLowerCase().replace(/\s/g,'').replace(/[×*]/,'x');
       const [w,h]=size.split('x').map(Number); const preset=[...sizePreset.options].some(o=>o.value===size);
-      const batch={id,customer,design,n:n+i,size,drillMM:p.mm,status:'todo',pending:true,dest:'',order:''};
+      let suggested=null;
+      if(bq$('bqSuggest')&&bq$('bqSuggest').checked){ try{ const a=awAnalyze(img.canvas,null,awMax()); suggested={codes:a.codes,swaps:a.swaps,meaningful:a.meaningful}; }catch(e){} }
+      const batch={id,customer,design,n:n+i,size,drillMM:p.mm,status:'todo',pending:true,dest:'',order:'',suggested,colorsApproved:false};
       const data={app:'diamond-art-studio',version:1,savedAt:new Date().toISOString(),image:img.data,crop:{zoom:1,panX:0,panY:0},
         settings:{sizePreset:preset?size:'custom',custW:w,custH:h,customUnitMode:'in',drillMM:p.mm},grid:{gridW:0,gridH:0},palette:[],dmcMatches:[],symbolRank:{},indices:[],batch};
       bqDeletedIds.delete(id);
@@ -11610,6 +11647,149 @@ setInterval(async()=>{
   }catch(e){}
 },1200);
 function bqRestrictLabel(enabled,codes){ const n=(codes||[]).length; return enabled&&n?`🎨 ${n} restricted color${n===1?'':'s'}`:'🎨 All colors'; }
+
+// ── All colors for one customer ──
+async function bqShowCustomerColors(customer){
+  const recs=await bqCustomerRecords(customer);
+  const map=new Map(); // code → [design names]
+  let pending=0;
+  recs.forEach(r=>{
+    const d=r.data, b=d.batch||{};
+    let codes=[];
+    if(d.indices.length&&d.usedCodes&&d.usedCodes.length) codes=d.usedCodes;
+    else if(d.restrictPaletteEnabled&&d.restrictedCodes.length) codes=d.restrictedCodes;
+    else if(b.suggested&&b.suggested.codes){ codes=b.suggested.codes; pending++; }
+    codes.forEach(c=>{ c=String(c); if(!map.has(c)) map.set(c,[]); map.get(c).push(b.design||r.name); });
+  });
+  const codes=[...map.keys()].sort((a,b)=>(parseInt(a)||1e9)-(parseInt(b)||1e9)||a.localeCompare(b));
+  const m=document.createElement('div'); m.id='bqModal';
+  m.innerHTML=`<div class="bq-card" style="width:min(520px,94vw)"><h3>🎨 ${customer.replace(/</g,'&lt;')} — all colors</h3>
+    <div class="small-note">${codes.length} unique DMC colors across ${recs.length} design${recs.length===1?'':'s'}.${pending?` ${pending} design${pending===1?' still uses its':'s still use their'} suggested colors (not approved yet).`:''} Generated designs count the colors in the pattern; the rest count their restricted or suggested colors.</div>
+    <div class="bq-colors-list">${codes.map(c=>{ const e=DMC_ENTRIES.find(x=>String(x.code)===c)||{hex:'#ccc',name:''}; return `<div class="aw-item" title="${map.get(c).join(', ').replace(/"/g,'&quot;')}"><span class="aw-sw" style="background:${e.hex}"></span><span class="aw-t"><b>${c}</b> ${e.name||''}<small style="color:var(--muted);font-weight:400">${map.get(c).length} design${map.get(c).length===1?'':'s'}</small></span></div>`; }).join('')}</div>
+    <div class="bq-actions"><button type="button" class="bq-copy">Copy numbers</button><button type="button" class="bq-ok">Close</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('.bq-ok').onclick=()=>m.remove();
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  m.querySelector('.bq-copy').onclick=()=>{ try{ navigator.clipboard.writeText(codes.join(', ')); }catch(e){} m.querySelector('.bq-copy').textContent='✓ Copied'; };
+}
+
+// ── ARTWORK → DMC COLORS ─────────────────────────────────────────────────────
+// Same method as the HLU DMC Color + Drill Command Center's "Artwork → DMC" tab: sample the artwork,
+// match every sample to the nearest of the 447 Diamond Dander colors (using that tool's color values),
+// keep the colors that really show up (drops colors that only appear in a few stray pixels), cap the list,
+// and swap low/out-of-stock colors for the closest in-stock one. "Generate from these colors" then makes
+// the canvas with only those colors (Restrict Palette + Generate, which matches every drill straight to
+// its nearest allowed color).
+const AW_HEX={"150":"#AB0249","327":"#633666","501":"#396F52","666":"#E31D42","782":"#AE7720","151":"#F0CED4","333":"#5C5478","502":"#5B9071","676":"#E5CE97","783":"#CE9124","152":"#E2A099","334":"#739FC1","503":"#7BAC94","677":"#F5ECCB","791":"#464563","153":"#E6CCD9","335":"#EE546E","505":"#338362","680":"#BC8D0E","792":"#555B7B","154":"#572433","336":"#253B73","517":"#3B768F","699":"#056517","793":"#707DA2","155":"#9891B6","340":"#ADA7C7","518":"#4F93A7","700":"#07731B","794":"#8F9CC1","156":"#A3AED1","341":"#B7BFDD","519":"#7EB1C8","701":"#3F8F29","796":"#11416D","157":"#BBC3D9","347":"#BF2D2D","520":"#666D4F","702":"#47A72F","797":"#13477D","158":"#4C526E","349":"#D21035","522":"#969E7E","703":"#7BB547","798":"#466A8E","159":"#C7CAD7","350":"#E04848","523":"#ABB197","704":"#9ECF34","799":"#748EB6","160":"#999FB7","351":"#E96A67","524":"#C4CDAC","712":"#FFFBEF","800":"#C0CCDE","161":"#7880A4","352":"#FD9C97","535":"#636458","718":"#9C2462","801":"#653919","162":"#DBECF5","353":"#FED7CC","543":"#F2E3CE","720":"#E55C1F","803":"#2C597C","163":"#4D8361","355":"#984436","550":"#5C184E","721":"#F27842","807":"#64ABBA","164":"#C8D8B8","356":"#C56A5B","552":"#803A6B","722":"#F7976F","809":"#94A8C6","165":"#EFF4A4","367":"#617A52","553":"#A3638B","725":"#FFC840","813":"#A1C2D7","166":"#C0C840","368":"#A6C298","554":"#DBB3CB","726":"#FDD755","814":"#7B001B","167":"#A77C49","369":"#D7EDCC","561":"#2C6A45","727":"#FFF1AF","815":"#87071F","168":"#D1D1D1","370":"#B89D64","562":"#53976A","728":"#E4B468","816":"#970B23","169":"#848484","371":"#BFA671","563":"#8FC098","729":"#D0A53E","817":"#BB051F","208":"#835B8B","372":"#CCB784","564":"#A7CDAF","730":"#827B30","818":"#FFDFD9","209":"#A37BA7","400":"#8F430F","580":"#888D33","732":"#948C36","819":"#FFEEEB","210":"#C39FC3","402":"#F7A777","581":"#A7AE38","733":"#BCB34C","820":"#0E365C","211":"#E3CBE3","407":"#BB8161","597":"#5BA3B3","734":"#C7C077","822":"#E7E2D3","221":"#883E43","413":"#565656","598":"#90C3CC","738":"#ECCC9E","823":"#213063","223":"#CC847C","414":"#8C8C8C","600":"#CD2F63","739":"#F8E4C8","824":"#396987","224":"#EBB7AF","415":"#D3D3D6","601":"#D1286A","740":"#FF8B00","825":"#4781A5","225":"#FFDFD5","420":"#A07042","602":"#E24874","741":"#FFA32B","826":"#6B9EBF","300":"#6F2F00","422":"#C69F7B","603":"#FFA4BE","742":"#FFBF57","827":"#BDDDED","301":"#B35F2B","433":"#7A451F","604":"#FFB0BE","743":"#FED376","828":"#C5E8ED","304":"#B71F33","434":"#985E33","605":"#FFC0CD","744":"#FFE793","829":"#7E6B42","307":"#FDED54","435":"#B87748","606":"#FA3203","745":"#FFE9AD","830":"#8D784B","309":"#564A4A","436":"#CB9051","608":"#FD5D35","746":"#FCFCEE","831":"#AA8F56","310":"#000000","437":"#E4BB8E","610":"#796047","747":"#E5FCFD","832":"#BD9B51","311":"#1C5066","444":"#FFD600","611":"#967656","754":"#F7CBBF","833":"#C8AB6C","312":"#35668B","445":"#FFFB8B","612":"#BC9A78","758":"#EEAA9B","834":"#DBBE7F","315":"#814952","451":"#917B73","613":"#DCC4AA","760":"#F5ADAD","838":"#594937","316":"#B7737F","452":"#C0B3AE","632":"#875539","761":"#FFC9C9","839":"#675541","317":"#6C6C6C","453":"#D7CECB","640":"#857B61","762":"#ECECEC","840":"#9A7C5C","318":"#ABABAB","469":"#72843C","642":"#A49878","772":"#E4ECD4","841":"#B69B7E","319":"#205F2E","470":"#94AB4F","644":"#DDD8CB","775":"#D9EBF1","842":"#D1BAA1","320":"#69885A","471":"#AEBF79","645":"#6E655C","777":"#913546","844":"#484848","321":"#C72B3B","472":"#D8E498","646":"#877D73","778":"#DFB3BB","869":"#835E39","322":"#5A8FB8","498":"#A7132B","647":"#B0A69C","779":"#624B45","890":"#174923","326":"#B33B4B","500":"#044D33","648":"#BCB4AC","780":"#94631A","891":"#FF5773","892":"#FF798C","955":"#A2D6AD","3064":"#C48E70","3756":"#EEFCFC","3827":"#F7BB77","893":"#FC90A2","956":"#FF9191","3072":"#E6E8E8","3760":"#3E85A2","3828":"#B78B61","894":"#FFB2BB","957":"#FDB5B5","3078":"#FDF9CD","3761":"#ACD8E2","3829":"#A98204","895":"#1B5300","958":"#3EB6A1","3325":"#B8D2E6","3765":"#347F8C","3830":"#B95544","898":"#492A13","959":"#59C7B4","3326":"#FBADB4","3766":"#99CFD9","3831":"#B32F48","899":"#F27688","961":"#CF7373","3328":"#E36D6D","3768":"#657F7F","3832":"#DB556E","900":"#D15807","962":"#E68A8A","3340":"#FF836F","3770":"#FFEEE3","3833":"#EA8699","902":"#822637","963":"#FFD7D7","3341":"#FCAB98","3771":"#F4BBA9","3834":"#72375D","904":"#557822","964":"#A9E2D8","3345":"#1B5915","3772":"#A06C50","3835":"#946083","905":"#628A28","966":"#B9D7C0","3346":"#406A3A","3774":"#F3E1D7","3836":"#BA91AA","906":"#7FB335","967":"#FFDED5","3347":"#71935C","3776":"#CF7939","3837":"#6C3A6E","907":"#C7E666","970":"#F78B13","3348":"#CCD9B1","3777":"#863022","3838":"#5C7294","909":"#156F49","971":"#F67F00","3350":"#BC4365","3778":"#D98978","3839":"#7B8EAB","910":"#187E56","972":"#FFB515","3354":"#E4A6AC","3779":"#F8CAC8","3840":"#B0C0DA","911":"#189065","973":"#FFE300","3362":"#5E6B47","3781":"#6B5743","3841":"#CDDFED","912":"#1B9D6B","975":"#914F12","3363":"#728256","3782":"#D2BCA6","3842":"#32667C","913":"#6DAB77","976":"#C28142","3364":"#83975F","3787":"#625D50","3843":"#14AAD0","915":"#820043","977":"#DC9C56","3371":"#1E1108","3790":"#7F6A55","3844":"#12AEBA","917":"#9B1359","986":"#405230","3607":"#C54989","3799":"#424242","3845":"#04C4CA","918":"#82340A","987":"#587141","3608":"#EA9CC4","3801":"#E74967","3846":"#06E3E6","919":"#A64510","988":"#738B5B","3609":"#F4AED5","3802":"#714149","3847":"#347D75","920":"#AC5414","989":"#8DA675","3685":"#881531","3803":"#AB3357","3848":"#559392","921":"#C66218","991":"#477B6E","3687":"#C96B70","3804":"#E02876","3849":"#52B3A4","922":"#E27323","992":"#6FAE9F","3688":"#E7A9AC","3805":"#F3478B","3850":"#378477","924":"#566A6A","993":"#90C0B4","3689":"#FBBFC2","3806":"#FF8CAE","3851":"#49B3A1","926":"#98AEAE","995":"#2696B6","3705":"#FF7992","3807":"#60678C","3852":"#CD9D37","927":"#BDCBCB","996":"#30C2EC","3706":"#FFADBC","3808":"#366970","3853":"#F29746","928":"#DDE3E3","3011":"#898A58","3708":"#FFCBD5","3809":"#3F7C85","3854":"#F2AF68","930":"#455C71","3012":"#A6A75D","3712":"#F18787","3810":"#488E9A","3855":"#FAD396","931":"#6A859E","3013":"#B9B982","3713":"#FFE2E2","3811":"#BCE3E6","3856":"#FFD3B5","932":"#A2B5C6","3021":"#4F4B41","3716":"#FFBDBD","3812":"#2F8C84","3857":"#68251A","934":"#313919","3022":"#8E9078","3721":"#A14B51","3813":"#B2D4BD","3858":"#964A3F","935":"#424D21","3023":"#B1AA97","3722":"#BC6C64","3814":"#508B7D","3859":"#BA8B7C","936":"#4C5826","3024":"#EBEAE7","3726":"#9B5B66","3815":"#477759","3860":"#7D5D57","937":"#627133","3031":"#4B3C2A","3727":"#DBA9B2","3816":"#65A57D","3861":"#A68881","938":"#361F0E","3032":"#B39F8B","3731":"#DA6783","3817":"#99C3AA","3862":"#8A6E4E","939":"#1B2853","3033":"#E3D8CC","3733":"#E8879B","3818":"#115A3B","3863":"#A4835C","943":"#3D9384","3041":"#956F7C","3740":"#785762","3819":"#E0E868","3864":"#CBB69C","945":"#FBD5BB","3042":"#B79DA7","3743":"#D7CBD3","3820":"#DFB65F","3865":"#F9F7F1","946":"#EB6307","3045":"#BC966A","3746":"#776B98","3821":"#F3CE75","3866":"#FAF6F0","947":"#FF7B4D","3046":"#D8BC9A","3747":"#D3D7ED","3822":"#F6DC98","3868":"#F8CAC8","948":"#FEE7DA","3047":"#E7D6C1","3750":"#384C5E","3823":"#FFFDE3","5200":"#FFFFFF","950":"#EED3C4","3051":"#5F6648","3752":"#C7D1DB","3824":"#FECDC2","951":"#FFE2CF","3052":"#889268","3753":"#DBE2E9","3825":"#FDBD96","954":"#88BA91","3053":"#9CA482","3755":"#93B4CE","3826":"#AD7239"};
+const AW_LAB=Object.entries(AW_HEX).map(([code,hex])=>({code,lab:stockLab(hex)}));
+const AW_CACHE=new Map();
+function awNearest(r,g,b,pool){
+  const key=pool?null:((r>>3)<<10)|((g>>3)<<5)|(b>>3);
+  if(key!==null&&AW_CACHE.has(key)) return AW_CACHE.get(key);
+  const q=key===null?[r,g,b]:[(r>>3)*8+4,(g>>3)*8+4,(b>>3)*8+4];
+  const L=stockLab('#'+q.map(v=>v.toString(16).padStart(2,'0')).join(''));
+  let best=null,bd=1e9;
+  for(const c of (pool||AW_LAB)){ const d=Math.hypot(L[0]-c.lab[0],L[1]-c.lab[1],L[2]-c.lab[2]); if(d<bd){bd=d;best=c.code;} }
+  if(key!==null) AW_CACHE.set(key,best);
+  return best;
+}
+// img: an Image or canvas. region: {x,y,w,h} fractions of it, or null for all of it.
+function awAnalyze(img,region,max){
+  const W=img.naturalWidth||img.width, H=img.naturalHeight||img.height;
+  const r=region||{x:0,y:0,w:1,h:1};
+  const sx=Math.max(0,r.x*W), sy=Math.max(0,r.y*H), sw=Math.max(1,Math.min(W-sx,r.w*W)), sh=Math.max(1,Math.min(H-sy,r.h*H));
+  const k=Math.min(1,180/sw,180/sh);
+  const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(sw*k)); cv.height=Math.max(1,Math.round(sh*k));
+  const ctx=cv.getContext('2d'); ctx.drawImage(img,sx,sy,sw,sh,0,0,cv.width,cv.height);
+  const data=ctx.getImageData(0,0,cv.width,cv.height).data;
+  const counts=new Map(); let total=0;
+  for(let i=0;i<data.length;i+=16){
+    if(data[i+3]<180) continue;
+    const code=awNearest(data[i],data[i+1],data[i+2]); if(!code) continue;
+    counts.set(code,(counts.get(code)||0)+1); total++;
+  }
+  const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+  if(!ranked.length) return {codes:[],swaps:{},candidates:0,meaningful:0};
+  const maxCount=ranked[0][1]; let running=0; const keep=[];
+  for(const [code,count] of ranked){ running+=count; if(count>=Math.max(2,Math.round(maxCount*0.015))||count/total>=0.0035||running/total<=0.985) keep.push(code); }
+  // Low/out of stock at the Production Line → closest color that isn't.
+  const swaps={}, out=[];
+  const okPool=AW_LAB.filter(c=>!(typeof stockIsLow==='function'&&stockIsLow(c.code)));
+  for(const code of keep){
+    let use=code;
+    if(typeof stockIsLow==='function'&&stockIsLow(code)){
+      const me=AW_LAB.find(c=>c.code===code);
+      const alt=me&&okPool.filter(c=>!out.includes(c.code)&&!keep.includes(c.code)).sort((a,b)=>Math.hypot(a.lab[0]-me.lab[0],a.lab[1]-me.lab[1],a.lab[2]-me.lab[2])-Math.hypot(b.lab[0]-me.lab[0],b.lab[1]-me.lab[1],b.lab[2]-me.lab[2]))[0];
+      if(alt){ use=alt.code; swaps[use]=code; }
+    }
+    if(!out.includes(use)) out.push(use);
+  }
+  return {codes:out.slice(0,max||63),swaps,candidates:ranked.length,meaningful:keep.length};
+}
+let awState=null; // {codes, on:Set, swaps, approval:bool}
+const awMaxEl=bq$('awMax');
+function awMax(){ return Math.max(1,Math.min(447,parseInt(awMaxEl&&awMaxEl.value)||63)); }
+function awMaxLabel(){ const v=awMax(); const el=bq$('awMaxVal'); if(el) el.textContent=v===63?'63 · auto':String(v); }
+try{ const sv=parseInt(localStorage.getItem('awMax')); if(awMaxEl&&sv>0) awMaxEl.value=sv; }catch(e){}
+awMaxLabel();
+awMaxEl?.addEventListener('input',()=>{ awMaxLabel(); try{ localStorage.setItem('awMax',awMax()); }catch(e){} });
+function awEntry(code){ return DMC_ENTRIES.find(e=>String(e.code)===String(code)); }
+function awRender(){
+  const box=bq$('awResult'), grid=bq$('awGrid'); if(!box||!grid) return;
+  if(!awState){ box.style.display='none'; return; }
+  box.style.display='block';
+  const ban=bq$('awBanner');
+  ban.style.display=awState.approval?'block':'none';
+  ban.textContent=awState.approval?'🎨 Suggested colors for this design — uncheck any you don’t want, then approve.':'';
+  bq$('awGenBtn').textContent=awState.approval?'✓ Approve colors & Generate':'✨ Generate from these colors';
+  bq$('awUseBtn').textContent=awState.approval?'✓ Approve colors only':'Use as Restrict Palette only';
+  const nSw=Object.keys(awState.swaps||{}).filter(c=>awState.codes.includes(c)).length;
+  bq$('awSummary').textContent=`${awState.on.size} of ${awState.codes.length} colors checked`+(awState.meaningful?` · ${awState.meaningful} found in the artwork`:'')+(nSw?` · ${nSw} swapped for low stock`:'');
+  grid.innerHTML=awState.codes.map(code=>{
+    const e=awEntry(code)||{hex:AW_HEX[code]||'#ccc',name:''};
+    const sw=awState.swaps&&awState.swaps[code];
+    return `<label class="aw-item${awState.on.has(code)?'':' off'}" title="DMC ${code} ${e.name||''}"><input type="checkbox" data-code="${code}"${awState.on.has(code)?' checked':''}><span class="aw-sw" style="background:${e.hex}"></span><span class="aw-t"><b>${code}</b> ${e.name||''}${sw?`<small>for ${sw} (low stock)</small>`:''}</span></label>`;
+  }).join('')||'<div class="small-note">No colors found.</div>';
+  grid.querySelectorAll('input[data-code]').forEach(cb=>cb.addEventListener('change',()=>{ cb.checked?awState.on.add(cb.dataset.code):awState.on.delete(cb.dataset.code); cb.closest('.aw-item').classList.toggle('off',!cb.checked); bq$('awSummary').textContent=`${awState.on.size} of ${awState.codes.length} colors checked`; }));
+}
+function awShow(res,approval){
+  awState={codes:res.codes.slice(),on:new Set(res.codes),swaps:res.swaps||{},meaningful:res.meaningful||0,approval:!!approval};
+  awRender();
+}
+function awPhotoRegion(){ try{ const r=getWholeGridImageFraction(); if(r&&r.w>0&&r.h>0) return r; }catch(e){} return null; }
+bq$('awAnalyzeBtn')?.addEventListener('click',()=>{
+  if(!sourceImage){ alert('Upload a photo first.'); return; }
+  const res=awAnalyze(sourceImage,awPhotoRegion(),awMax());
+  const approval=!!(currentBatch&&currentBatch.status==='todo'&&!currentBatch.colorsApproved);
+  awShow(res,approval);
+});
+bq$('awAllBtn')?.addEventListener('click',()=>{ if(!awState) return; awState.on=new Set(awState.codes); awRender(); });
+bq$('awCopyBtn')?.addEventListener('click',()=>{ if(!awState) return; const t=awState.codes.filter(c=>awState.on.has(c)).join(', '); try{ navigator.clipboard.writeText(t); }catch(e){} const s=bq$('awSummary'); if(s) s.textContent='Copied: '+t; });
+async function awApply(andGenerate){
+  if(!awState) return;
+  const codes=awState.codes.filter(c=>awState.on.has(c)&&awEntry(c));
+  if(!codes.length){ alert('Check at least one color.'); return; }
+  bqApplyRestrict(true,codes);
+  const nc=bq$('numColors'); if(nc){ nc.value=Math.max(+nc.min||4,codes.length); nc.dispatchEvent(new Event('input')); }
+  if(currentBatch){
+    const id=autoSaveProjectId||currentBatch.id;
+    currentBatch.colorsApproved=true;
+    try{
+      const rec=await libGet(id);
+      if(rec&&rec.data){ rec.data.batch=Object.assign({},rec.data.batch||{},{colorsApproved:true}); rec.data.restrictPaletteEnabled=true; rec.data.restrictedCodes=codes.slice(); await libSave(rec); }
+    }catch(e){}
+    bqLastRestrictSig=bqRestrictSig();
+  }
+  if(awState.approval){ awState.approval=false; awRender(); }
+  if(andGenerate){ if(!sourceImage){ alert('Upload a photo first.'); return; } generate(); }
+  bqBarRender();
+}
+bq$('awGenBtn')?.addEventListener('click',()=>awApply(true));
+bq$('awUseBtn')?.addEventListener('click',()=>awApply(false));
+// A new photo clears the old suggestion.
+(function(){ const orig=stopAutoSave; stopAutoSave=function(){ const r=orig.apply(this,arguments); awState=null; awRender(); return r; }; })();
+
+(function(){ const o=restoreProject; restoreProject=function(){ awState=null; awRender(); return o.apply(this,arguments); }; })();
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
