@@ -582,7 +582,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-01a</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-01b</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -11171,17 +11171,54 @@ async function bqSetStatus(id,status,extra){
   bqBarRender(); bqRenderQueue();
 }
 
-// All of one customer's batch designs (full records), in upload order.
+// A small in-memory list of batch designs (no photos or patterns), so the queue doesn't
+// have to read every saved project — photos and all — each time it redraws.
+let bqIndex=null, bqIndexLoading=null;
+const bqDeletedIds=new Set();
+let bqSoonT=null;
+function bqSoonRender(){ clearTimeout(bqSoonT); bqSoonT=setTimeout(()=>{ bqRenderQueue(); bqBarRender(); },300); }
+function bqLight(v){
+  if(!v||!v.data||!v.data.batch) return null;
+  const d=v.data, s=d.settings||{};
+  return {id:v.id,name:v.name,client:v.client,status:v.status||d.batch.status||'todo',
+    data:{batch:Object.assign({},d.batch),settings:{sizePreset:s.sizePreset,custW:s.custW,custH:s.custH,drillMM:s.drillMM},
+      restrictPaletteEnabled:!!d.restrictPaletteEnabled,restrictedCodes:(d.restrictedCodes||[]).slice(),indices:{length:(d.indices||[]).length}}};
+}
+function bqIndexLoad(){
+  if(bqIndex) return Promise.resolve(bqIndex);
+  if(bqIndexLoading) return bqIndexLoading;
+  bqIndexLoading=idbOpen().then(db=>new Promise((res,rej)=>{
+    const m=new Map();
+    const tx=db.transaction(DB_STORE,'readonly');
+    const req=tx.objectStore(DB_STORE).openCursor();
+    req.onsuccess=()=>{ const c=req.result; if(c){ const l=bqLight(c.value); if(l) m.set(l.id,l); c.continue(); } };
+    tx.oncomplete=()=>{ bqIndex=m; bqIndexLoading=null; res(m); };
+    tx.onerror=()=>{ bqIndexLoading=null; rej(tx.error); };
+  }));
+  return bqIndexLoading;
+}
+(function(){
+  const origSave=libSave, origDel=libDelete;
+  libSave=function(record,opts){
+    // Don't let a late autosave bring back a design that was just deleted from the queue.
+    if(record&&bqDeletedIds.has(record.id)&&!(opts&&(opts.fromSync||opts.bqNew))) return Promise.resolve();
+    return origSave.apply(this,arguments).then(r=>{
+      if(bqIndex&&record){ const l=bqLight(record); const had=bqIndex.has(record.id); if(l) bqIndex.set(record.id,l); else bqIndex.delete(record.id); if(l||had) bqSoonRender(); }
+      return r;
+    });
+  };
+  libDelete=function(id){
+    return origDel.apply(this,arguments).then(r=>{ if(bqIndex&&bqIndex.delete(id)) bqSoonRender(); return r; });
+  };
+})();
 async function bqCustomerRecords(customer){
-  const light=await libListLight();
-  const ids=light.filter(x=>(x.client||'').trim()===customer).map(x=>x.id);
-  const recs=(await Promise.all(ids.map(id=>libGet(id)))).filter(r=>r&&r.data&&r.data.batch);
-  recs.forEach(r=>{ if(!r.status) r.status=r.data.batch.status||'todo'; });
+  const m=await bqIndexLoad();
+  const recs=[...m.values()].filter(r=>(r.client||'').trim()===customer);
   return recs.sort((a,b)=>(a.data.batch.n||0)-(b.data.batch.n||0)||String(a.name).localeCompare(String(b.name)));
 }
 async function bqCustomers(){
-  const light=await libListLight();
-  const set=new Set(light.filter(x=>BQ_STATUSES.includes(x.status)).map(x=>(x.client||'').trim()).filter(Boolean));
+  const m=await bqIndexLoad();
+  const set=new Set([...m.values()].filter(x=>BQ_STATUSES.includes(x.status)).map(x=>(x.client||'').trim()).filter(Boolean));
   if(currentBatch&&currentBatch.customer) set.add(currentBatch.customer);
   return [...set].sort();
 }
@@ -11313,12 +11350,13 @@ async function bqSend(ids){
   if(bqBusyFlag) return;
   const back=autoSaveProjectId;
   const fails=[]; let n=0;
+  try{
   for(const id of ids){
     const rec=await libGet(id); if(!rec||!rec.data||!rec.data.batch) continue;
     bqBusy(true,`Sending ${++n} of ${ids.length}: ${rec.name}…`);
     try{ await bqSendOne(rec); }catch(e){ fails.push(rec.name+': '+(e&&e.message||e)); }
   }
-  bqBusy(false);
+  }finally{ bqBusy(false); }
   if(back&&back!==autoSaveProjectId) await bqOpen(back);
   alert(fails.length?`Sent ${ids.length-fails.length} of ${ids.length}.\n\nNot sent:\n• `+fails.join('\n• '):`✓ Sent ${ids.length} design${ids.length===1?'':'s'}.`);
 }
@@ -11327,13 +11365,15 @@ async function bqDownloadProofs(customer){
   const recs=(await bqCustomerRecords(customer)).filter(r=>r.status==='proof'||r.status==='approved'||r.status==='completed');
   if(!recs.length){ alert('No designs at Proof yet for '+customer+'.'); return; }
   const back=autoSaveProjectId; let n=0;
+  try{
   for(const r of recs){
     bqBusy(true,`Downloading proof ${++n} of ${recs.length}: ${r.name}…`);
     await bqOpen(r.id);
     const png=await bqCanvasPngBlob(); if(png) bqDownload(png,bqSafe(r.id)+'.png');
     await bqSleep(400);
   }
-  bqBusy(false);
+  }catch(e){ alert('Stopped downloading proofs: '+(e&&e.message||e)); }
+  finally{ bqBusy(false); }
   if(back&&back!==autoSaveProjectId) await bqOpen(back);
 }
 
@@ -11342,9 +11382,10 @@ async function bqBarRender(){
   const bar=bq$('bqBar'); if(!bar||bqBusyFlag) return;
   if(!currentBatch){ bar.style.display='none'; return; }
   const b=currentBatch, id=autoSaveProjectId||b.id;
+  const tok=++bqBarTok;
   let pos='', recs=[];
   try{ recs=await bqCustomerRecords(b.customer); const i=recs.findIndex(r=>r.id===id); pos=`${i+1} of ${recs.length}`; }catch(e){}
-  if(!currentBatch||bqBusyFlag) return;
+  if(tok!==bqBarTok||!currentBatch||bqBusyFlag) return;
   const st=currentBatch.status||'todo';
   const left=recs.filter(r=>r.status==='todo').length;
   bar.style.display='flex';
@@ -11385,23 +11426,29 @@ function bqFindDuplicates(recs){
 async function bqDelete(ids,question){
   if(!ids.length||bqBusyFlag) return;
   if(!confirm(question)) return;
+  ids.forEach(id=>bqDeletedIds.add(id));
+  if(ids.includes(autoSaveProjectId)) stopAutoSave();
   for(const id of ids){
-    try{ await libDelete(id); if(autoSaveProjectId===id) stopAutoSave(); }catch(e){ alert('Could not delete '+id+'.\n\n'+e); break; }
+    try{ await libDelete(id); }catch(e){ alert('Could not delete '+id+'.\n\n'+e); break; }
   }
   try{ renderProjectLibrary(); }catch(e){}
   bqRenderQueue(); bqBarRender();
 }
 
 // ── Queue list in the sidebar ──
+let bqQueueTok=0, bqBarTok=0;
 async function bqRenderQueue(){
   const sel=bq$('bqCustSel'), host=bq$('bqQueue'); if(!sel||!host) return;
+  const tok=++bqQueueTok;
   let custs=[]; try{ custs=await bqCustomers(); }catch(e){ return; }
+  if(tok!==bqQueueTok) return;
   const want=(currentBatch&&currentBatch.customer)||sel.value||(()=>{ try{ return localStorage.getItem('bqCustomer')||''; }catch(e){ return ''; } })();
   sel.innerHTML=custs.length?custs.map(c=>`<option value="${c.replace(/"/g,'&quot;')}">${c.replace(/</g,'&lt;')}</option>`).join(''):'<option value="">No batches yet</option>';
   if(custs.includes(want)) sel.value=want;
   const cust=sel.value;
   if(!cust){ host.innerHTML=''; return; }
   const recs=await bqCustomerRecords(cust);
+  if(tok!==bqQueueTok) return;
   const openId=autoSaveProjectId;
   const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const row=r=>{
@@ -11519,7 +11566,8 @@ bq$('bqStart')?.addEventListener('click',async()=>{
       const batch={id,customer,design,n:n+i,size,drillMM:p.mm,status:'todo',pending:true,dest:'',order:''};
       const data={app:'diamond-art-studio',version:1,savedAt:new Date().toISOString(),image:img.data,crop:{zoom:1,panX:0,panY:0},
         settings:{sizePreset:preset?size:'custom',custW:w,custH:h,customUnitMode:'in',drillMM:p.mm},grid:{gridW:0,gridH:0},palette:[],dmcMatches:[],symbolRank:{},indices:[],batch};
-      await libSave({id,name:id,savedAt:data.savedAt,data,client:customer,status:'todo'});
+      bqDeletedIds.delete(id);
+      await libSave({id,name:id,savedAt:data.savedAt,data,client:customer,status:'todo'},{bqNew:true});
       made.push(id);
     }
   }catch(err){ alert('Could not save every image: '+(err&&err.message||err)+(made.length?`\n\n${made.length} were saved and are in the queue.`:'')); }
