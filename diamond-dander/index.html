@@ -630,7 +630,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-08b</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-09a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -11555,7 +11555,7 @@ async function bqRenderQueue(){
   };
   const groups=[['todo','To Do'],['proof','Proof'],['approved','Approved'],['completed','Completed']];
   const dupDel=bqFindDuplicates(recs);
-  let html=`<div class="bq-group"><button type="button" class="lib-btn" data-gact="allcolors" style="width:100%">🎨 All colors for ${esc(cust)}</button></div>`+(dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'');
+  let html=`<div class="bq-group" style="display:flex;gap:0.3rem"><button type="button" class="lib-btn" data-gact="adddesign" style="flex:1">➕ Add a design</button><button type="button" class="lib-btn" data-gact="allcolors" style="flex:1">🎨 All colors</button></div>`+(dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'');
   groups.forEach(([k,label])=>{
     const list=recs.filter(r=>r.status===k); if(!list.length) return;
     let act='';
@@ -11581,6 +11581,7 @@ async function bqRenderQueue(){
     if(btn.dataset.gact==='dlproofs') bqDownloadProofs(cust);
     if(btn.dataset.gact==='dedupe') bqDelete(dupDel.map(r=>r.id),`Delete ${dupDel.length} duplicate${dupDel.length===1?'':'s'}?\n\n• `+dupDel.map(r=>r.data.batch.design+' ('+(BQ_LABEL[r.status]||r.status)+')').join('\n• ')+`\n\nOne of each design is kept. This can't be undone.`);
     if(btn.dataset.gact==='allcolors') bqShowCustomerColors(cust);
+    if(btn.dataset.gact==='adddesign') bqAddDesign(cust);
     if(btn.dataset.gact==='sendall') bqSend(recs.filter(r=>r.status==='approved'&&!(r.data.batch.dest==='vault'?r.data.batch.sentVault:r.data.batch.sentPL)).map(r=>r.id));
   }));
 }
@@ -12052,6 +12053,69 @@ if(/[?&]health=1/.test(location.search)) setTimeout(()=>{
   if(window.__dock&&window.__dock.on&&!window.__dock.state.menu) try{ window.__dock.toggle('menu'); }catch(e){}
   s?.scrollIntoView({behavior:'smooth',block:'start'}); hcRun();
 },1500);
+
+// ── Add one design to a customer (works on the iPad too) ──
+function bqPickImage(){
+  return new Promise(res=>{
+    const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.style.display='none';
+    inp.addEventListener('change',()=>{ res(inp.files&&inp.files[0]||null); inp.remove(); });
+    document.body.appendChild(inp); inp.click();
+  });
+}
+function bqAskNewDesign(customer,file,defSize,defMM){
+  return new Promise(res=>{
+    const m=document.createElement('div'); m.id='bqModal';
+    const nm=file.name.replace(/\.[^.]+$/,'');
+    m.innerHTML=`<div class="bq-card"><h3>➕ Add a design to ${customer.replace(/</g,'&lt;')}</h3>
+      <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.4rem"><img id="bqAddThumb" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--border)"><span class="small-note" style="margin:0">${file.name.replace(/</g,'&lt;')}</span></div>
+      <label style="font-size:0.75rem">Design name</label><input type="text" id="bqAddName" maxlength="50" value="${nm.replace(/"/g,'&quot;')}">
+      <div style="display:flex;gap:0.4rem;margin-top:0.4rem"><div style="flex:1"><label style="font-size:0.75rem">Size (inches)</label><input type="text" id="bqAddSize" list="bqSizeList" value="${defSize}"></div>
+      <div style="flex:1"><label style="font-size:0.75rem">Drill shape</label><select id="bqAddShape" style="width:100%;padding:0.35rem"><option value="2.8"${defMM===2.8?' selected':''}>● Round</option><option value="2.5"${defMM===2.5?' selected':''}>■ Square</option></select></div></div>
+      <label style="display:flex;gap:0.35rem;align-items:center;font-size:0.75rem;margin-top:0.5rem"><input type="checkbox" id="bqAddSuggest" checked style="width:auto;margin:0"> 🎨 Suggest colors (you approve them when it opens)</label>
+      <div class="bq-actions"><button type="button" class="bq-cancel">Cancel</button><button type="button" class="bq-ok">➕ Add design</button></div></div>`;
+    document.body.appendChild(m);
+    const u=URL.createObjectURL(file); m.querySelector('#bqAddThumb').src=u;
+    const done=v=>{ URL.revokeObjectURL(u); m.remove(); res(v); };
+    m.querySelector('.bq-cancel').onclick=()=>done(null);
+    m.addEventListener('click',e=>{ if(e.target===m) done(null); });
+    m.querySelector('.bq-ok').onclick=()=>{
+      const name=bqSafe(m.querySelector('#bqAddName').value);
+      const size=String(m.querySelector('#bqAddSize').value).toLowerCase().replace(/\s/g,'').replace(/[×*]/,'x');
+      if(!name){ m.querySelector('#bqAddName').focus(); return; }
+      if(!/^\d+(\.\d+)?x\d+(\.\d+)?$/.test(size)){ m.querySelector('#bqAddSize').focus(); m.querySelector('#bqAddSize').style.borderColor='var(--red)'; return; }
+      done({name,size,mm:+m.querySelector('#bqAddShape').value,suggest:m.querySelector('#bqAddSuggest').checked});
+    };
+    setTimeout(()=>m.querySelector('#bqAddName').select(),50);
+  });
+}
+async function bqAddDesign(customer){
+  if(bqBusyFlag||!customer) return;
+  const file=await bqPickImage(); if(!file) return;
+  const recs=await bqCustomerRecords(customer);
+  const mostCommon=a=>{ const c={}; a.forEach(x=>{ if(x!=null&&x!=='') c[x]=(c[x]||0)+1; }); return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]; };
+  const defSize=mostCommon(recs.map(r=>r.data.batch.size||bqSizeOfSettings(r.data.settings)))||bq$('bqSizeAll')?.value||'12x16';
+  const defMM=+(mostCommon(recs.map(r=>r.data.batch.drillMM||(r.data.settings||{}).drillMM))||2.8);
+  const a=await bqAskNewDesign(customer,file,defSize,defMM); if(!a) return;
+  bqBusy(true,'Adding the design…');
+  let id=null;
+  try{
+    id=await bqUniqueId(customer,a.name,null);
+    const img=await bqShrinkToDataUrl(file,typeof BQ_MAX_SIDE!=='undefined'?BQ_MAX_SIDE:8000);
+    let suggested=null;
+    if(a.suggest){ try{ const s=awAnalyze(img.canvas,null,awMax()); suggested={codes:s.codes,swaps:s.swaps,meaningful:s.meaningful}; }catch(e){} }
+    const [w,h]=a.size.split('x').map(Number); const preset=[...sizePreset.options].some(o=>o.value===a.size);
+    const n=Math.max(Date.now(),...recs.map(r=>(r.data.batch.n||0)+1));
+    const batch={id,customer,design:a.name,n,size:a.size,drillMM:a.mm,status:'todo',pending:true,dest:'',order:(recs.find(r=>r.data.batch.order)||{data:{batch:{}}}).data.batch.order||'',suggested,colorsApproved:false};
+    const data={app:'diamond-art-studio',version:1,savedAt:new Date().toISOString(),image:img.data,crop:{zoom:1,panX:0,panY:0},
+      settings:{sizePreset:preset?a.size:'custom',custW:w,custH:h,customUnitMode:'in',drillMM:a.mm},grid:{gridW:0,gridH:0},palette:[],dmcMatches:[],symbolRank:{},indices:[],batch};
+    bqDeletedIds.delete(id);
+    await libSave({id,name:id,savedAt:data.savedAt,data,client:customer,status:'todo'},{bqNew:true});
+  }catch(e){ alert('Could not add the design: '+(e&&e.message||e)); id=null; }
+  finally{ bqBusy(false); }
+  try{ renderProjectLibrary(); }catch(e){}
+  await bqRenderQueue();
+  if(id) await bqOpen(id);
+}
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
