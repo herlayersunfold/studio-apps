@@ -633,7 +633,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-12c</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-16a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -814,6 +814,11 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
           <option value="custom">Custom inches</option>
           <option value="fit">Fit to the page</option>
         </select></label>
+      <div id="piPresetRow" style="display:flex;gap:0.3rem;align-items:center;margin:0 0 0.4rem">
+        <select id="piPreset" style="flex:1;min-width:0" title="Your saved print sizes. Pick one to use it."></select>
+        <button type="button" class="lib-btn" id="piPresetSave" title="Save the size, paper and checkboxes you have set now as a preset" style="white-space:nowrap">💾 Save</button>
+        <button type="button" class="lib-btn" id="piPresetDel" title="Delete the preset that's picked" disabled>🗑</button>
+      </div>
       <div id="piCustomRow" style="display:none;gap:0.35rem;align-items:center;margin-bottom:0.35rem">
         <span>W</span><input type="number" id="piW" min="0.5" max="40" step="0.01" style="width:4.6rem">
         <span>H</span><input type="number" id="piH" min="0.5" max="40" step="0.01" style="width:4.6rem"><span>in</span>
@@ -10596,7 +10601,7 @@ async function syncRun(quiet){
       }catch(e){ stats.failed++; }
     }
     syncSet('studioSync.tomb',tomb);
-    const ids=Array.from(new Set([...localIds,...Object.keys(rmap)]));
+    const ids=Array.from(new Set([...localIds,...Object.keys(rmap)])).filter(i=>!String(i).startsWith('__'));
     let n=0;
     for(const id of ids){
       n++; if(n%5===0||n===ids.length) syncStatus('Syncing… '+n+' of '+ids.length);
@@ -12483,6 +12488,33 @@ function blankNote(){
   bq$('bcPrintBtn').addEventListener('click',blankPrint);
   blankNote();
 })();
+
+// ── PRINT PRESETS ↔ CLOUD SYNC ───────────────────────────────────────────────
+// Your print presets ride along with Cloud Sync in one hidden row. It is marked
+// "deleted" so the project sync (and older copies of the app) never treat it
+// as a project; only this code reads it. Each preset keeps its own time, so
+// edits made on the laptop and the iPad merge instead of overwriting.
+const PP_ROW='__print_presets__';
+let ppSyncing=false;
+async function piPresetSyncNow(){
+  if(ppSyncing||typeof syncAuth!=='function') return; const a=syncAuth(); if(!a) return;
+  if(navigator.onLine===false) return;
+  ppSyncing=true;
+  try{
+    const KEY='hlu_print_presets';
+    let local=[]; try{ local=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
+    const rows=await syncRest('GET','studio_projects?select=data&id=eq.'+PP_ROW);
+    const remote=(rows&&rows[0]&&rows[0].data&&rows[0].data.presets)||[];
+    const m={}; [...remote,...local].forEach(p=>{ if(p&&p.id&&(!m[p.id]||(p.at||'')>(m[p.id].at||''))) m[p.id]=p; });
+    const merged=Object.values(m);
+    const key=l=>JSON.stringify([...l].sort((x,y)=>x.id<y.id?-1:1));
+    if(key(merged)!==key(local)){ localStorage.setItem(KEY,JSON.stringify(merged)); window.piPresetsRefill&&window.piPresetsRefill(); }
+    if(key(merged)!==key(remote)) await syncRest('POST','studio_projects?on_conflict=user_id,id',{json:[{user_id:a.uid,id:PP_ROW,name:'Print presets',deleted:true,data:{presets:merged},image_hash:null,app:SYNC_APP}],prefer:'resolution=merge-duplicates,return=minimal'});
+  }catch(e){ console.warn('print presets sync',e); }
+  finally{ ppSyncing=false; }
+}
+window.piPresetSync=()=>{ piPresetSyncNow(); };
+(function(){ const o=syncRun; syncRun=async function(){ const r=await o.apply(this,arguments); await piPresetSyncNow(); return r; }; })();
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
@@ -15044,6 +15076,62 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
   wEl.addEventListener('input',()=>{ if(lockEl.checked&&img&&parseFloat(wEl.value)) hEl.value=r2(wEl.value*img.naturalHeight/img.naturalWidth); draw(); });
   hEl.addEventListener('input',()=>{ if(lockEl.checked&&img&&parseFloat(hEl.value)) wEl.value=r2(hEl.value*img.naturalWidth/img.naturalHeight); draw(); });
   [sizeSel,paperSel,keepEl,mirEl,cutEl].forEach(el=>el.addEventListener('change',draw));
+  // ── My print presets (your own sizes, saved by name, unlimited, synced) ──
+  (function(){
+    const sel=$('piPreset'); if(!sel) return;
+    const KEY='hlu_print_presets';
+    const all=()=>{ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } };
+    const live=()=>all().filter(p=>!p.del).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+    const store=list=>{ try{ localStorage.setItem(KEY,JSON.stringify(list)); }catch(e){} };
+    function fill(keep){
+      const cur=keep??sel.value; const L=live();
+      sel.innerHTML='<option value="">'+(L.length?'My presets…':'No presets yet. Set a size, then 💾 Save')+'</option>'+L.map(p=>`<option value="${p.id}">${p.name.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')}</option>`).join('');
+      if(L.some(p=>p.id===cur)) sel.value=cur;
+      $('piPresetDel').disabled=!sel.value;
+    }
+    function snapshot(){
+      return {size:sizeSel.value,w:wEl.value,h:hEl.value,lock:lockEl.checked,paper:paperSel.value,keep:keepEl.checked,
+        wm:!!$('piWm')?.checked,mirror:mirEl.checked,cut:cutEl.checked};
+    }
+    function apply(v){
+      lockEl.checked=false;
+      if([...sizeSel.options].some(o=>o.value===v.size)) sizeSel.value=v.size;
+      if(v.size==='custom'){ wEl.value=v.w; hEl.value=v.h; }
+      lockEl.checked=v.lock!==false;
+      if([...paperSel.options].some(o=>o.value===v.paper)) paperSel.value=v.paper;
+      keepEl.checked=v.keep!==false; mirEl.checked=!!v.mirror; cutEl.checked=!!v.cut;
+      const wm=$('piWm');
+      if(wm&&wm.checked!==!!v.wm){ wm.checked=!!v.wm; if(piFromCanvas){ piCanvasLoad(true); return; } }
+      draw();
+    }
+    sel.addEventListener('change',()=>{
+      $('piPresetDel').disabled=!sel.value;
+      const p=live().find(x=>x.id===sel.value); if(p) apply(p.v);
+    });
+    $('piPresetSave').addEventListener('click',()=>{
+      const v=snapshot();
+      const cur=live().find(x=>x.id===sel.value);
+      const sizeTxt=v.size==='custom'?`${v.w} × ${v.h} in`:(sizeSel.options[sizeSel.selectedIndex]?.text||v.size);
+      let name=prompt('Name this preset (e.g. "30 oz wrap").\nIt saves: '+sizeTxt+', the paper and your checkboxes.',cur?cur.name:'');
+      if(name===null) return; name=name.trim(); if(!name) return;
+      const list=all(); const same=list.find(x=>!x.del&&x.name.toLowerCase()===name.toLowerCase());
+      if(same&&!confirm(`Replace your preset "${same.name}" with these settings?`)) return;
+      const now=new Date().toISOString();
+      let id;
+      if(same){ Object.assign(same,{name,v,at:now}); id=same.id; }
+      else { id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); list.push({id,name,v,at:now}); }
+      store(list); fill(id); flashShortcutToast('💾 Preset saved: '+name,1800);
+      window.piPresetSync&&window.piPresetSync();
+    });
+    $('piPresetDel').addEventListener('click',()=>{
+      const list=all(); const p=list.find(x=>x.id===sel.value); if(!p) return;
+      if(!confirm(`Delete your preset "${p.name}"?`)) return;
+      Object.assign(p,{del:true,at:new Date().toISOString()}); store(list); fill(''); 
+      window.piPresetSync&&window.piPresetSync();
+    });
+    window.piPresetsRefill=()=>fill();
+    fill('');
+  })();
   $('piPdfBtn').addEventListener('click',savePdf);
   $('piPrintBtn').addEventListener('click',printNow);
 })();
