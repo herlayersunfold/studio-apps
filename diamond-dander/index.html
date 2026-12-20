@@ -633,7 +633,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-19a</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-20a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -715,7 +715,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
       </div>
     </div>
     <div id="bqQueueWrap" style="margin-top:0.5rem">
-      <div style="display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;font-size:0.75rem"><label style="margin:0;white-space:nowrap">Customer</label><select id="bqCustSel" style="flex:1"><option value="">No batches yet</option></select><span style="flex-basis:100%;height:0"></span><button type="button" class="lib-btn" id="bqRenameCust" title="Rename this customer">✏️ Rename customer</button><button type="button" class="lib-btn" id="bqTidy" title="Take the customer name off the front of each design name">✂️ Tidy names</button><button type="button" class="lib-btn" id="bqRefresh" title="Refresh the queue" style="margin-left:auto">↻</button></div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;font-size:0.75rem"><label style="margin:0;white-space:nowrap">Customer</label><select id="bqCustSel" style="flex:1"><option value="">No batches yet</option></select><span style="flex-basis:100%;height:0"></span><button type="button" class="lib-btn" id="bqRenameCust" title="Rename this customer">✏️ Rename customer</button><button type="button" class="lib-btn" id="bqMoveDesigns" title="Move some designs to a different customer #">↪ Move to another customer</button><button type="button" class="lib-btn" id="bqTidy" title="Take the customer name off the front of each design name">✂️ Tidy names</button><button type="button" class="lib-btn" id="bqRefresh" title="Refresh the queue" style="margin-left:auto">↻</button></div>
       <div id="bqQueue"></div>
     </div>
   </div>
@@ -12606,6 +12606,57 @@ async function piPresetSyncNow(){
 }
 window.piPresetSync=()=>{ piPresetSyncNow(); };
 (function(){ const o=syncRun; syncRun=async function(){ const r=await o.apply(this,arguments); await piPresetSyncNow(); return r; }; })();
+
+// ── MOVE DESIGNS TO ANOTHER CUSTOMER ─────────────────────────────────────────
+// For when designs went into the wrong customer's batch. Tick the ones to move,
+// type the right Customer #; they move with everything kept (work, colors,
+// status, order #). Names that already exist there get a number added.
+async function bqMoveDesigns(customer){
+  if(bqBusyFlag||!customer) return;
+  const recs=await bqCustomerRecords(customer); if(!recs.length) return;
+  const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const others=[...(bq$('bqCustSel')?.options||[])].map(o=>o.value).filter(v=>v&&v!==customer);
+  const m=document.createElement('div'); m.id='bqModal';
+  m.innerHTML=`<div class="bq-card"><h3>↪ Move designs to another customer</h3>
+    <div style="font-size:0.78rem;margin-bottom:0.35rem">Tick the designs that belong to a different customer than <b>${esc(customer)}</b>:</div>
+    <div style="display:flex;gap:0.3rem;margin-bottom:0.3rem"><button type="button" class="lib-btn" id="mvTodo">Tick all To Do</button><button type="button" class="lib-btn" id="mvNone">Untick all</button></div>
+    <div id="mvList" style="max-height:40vh;overflow:auto;border:1px solid var(--border,#ddd);border-radius:6px;padding:0.3rem 0.45rem;margin-bottom:0.5rem">
+      ${recs.map(r=>`<label style="display:flex;gap:0.4rem;align-items:center;font-size:0.8rem;padding:0.22rem 0"><input type="checkbox" value="${esc(r.id)}" data-st="${esc(r.status)}" style="width:auto;margin:0"> <span style="flex:1">${esc(r.data.batch.design||r.name)}</span><span class="bq-badge bq-${esc(r.status)}">${esc((BQ_LABEL[r.status]||r.status||'').toUpperCase())}</span></label>`).join('')}
+    </div>
+    <label style="font-size:0.75rem">Move them to Customer #</label>
+    <input type="text" id="mvTo" maxlength="40" list="mvCusts" placeholder="Type the correct customer #" style="width:100%">
+    <datalist id="mvCusts">${others.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="small-note" style="margin:0.3rem 0 0">A new number starts a new batch. An existing one adds them to that batch.</div>
+    <div class="bq-actions"><button type="button" class="bq-cancel">Cancel</button><button type="button" class="bq-ok">Move</button></div></div>`;
+  document.body.appendChild(m);
+  const boxes=()=>[...m.querySelectorAll('#mvList input')];
+  m.querySelector('#mvTodo').onclick=()=>boxes().forEach(b=>b.checked=b.dataset.st==='todo');
+  m.querySelector('#mvNone').onclick=()=>boxes().forEach(b=>b.checked=false);
+  const close=()=>m.remove();
+  m.querySelector('.bq-cancel').onclick=close;
+  m.addEventListener('click',e=>{ if(e.target===m) close(); });
+  m.querySelector('.bq-ok').onclick=async()=>{
+    const ids=boxes().filter(b=>b.checked).map(b=>b.value);
+    const toIn=m.querySelector('#mvTo'); const to=bqSafe(toIn.value.trim());
+    if(!ids.length){ alert('Tick at least one design to move.'); return; }
+    if(!to){ toIn.focus(); toIn.style.borderColor='var(--red)'; return; }
+    if(to===customer){ alert('That is the same customer. Type the customer # they should move to.'); return; }
+    close();
+    bqBusy(true,'Moving designs…'); let n=0; const fails=[];
+    try{
+      for(const id of ids){
+        const r=recs.find(x=>x.id===id); bqBusy(true,`Moving ${++n} of ${ids.length}…`);
+        try{ await bqMoveRecord(id,to,r.data.batch.design||r.name); }catch(e){ fails.push((r.data.batch.design||r.name)+': '+(e&&e.message||e)); }
+      }
+      try{ localStorage.setItem('bqCustomer',to); }catch(e){}
+      const sel=bq$('bqCustSel'); if(sel){ if(![...sel.options].some(o=>o.value===to)){ const o=document.createElement('option'); o.value=to; o.textContent=to; sel.appendChild(o); } sel.value=to; }
+    } finally { bqBusy(false); }
+    try{ renderProjectLibrary(); }catch(e){}
+    bqRenderQueue(); bqBarRender();
+    alert(fails.length?`Moved ${ids.length-fails.length} of ${ids.length}.\n\nNot moved:\n• `+fails.join('\n• '):`✓ Moved ${ids.length} design${ids.length===1?'':'s'} to ${to}.`);
+  };
+}
+bq$('bqMoveDesigns')?.addEventListener('click',()=>bqMoveDesigns(bq$('bqCustSel').value));
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
