@@ -633,7 +633,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-20b</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-22a</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -11713,7 +11713,7 @@ async function bqRenderQueue(){
   };
   const groups=[['todo','To Do'],['proof','Proof'],['approved','Approved'],['completed','Completed']];
   const dupDel=bqFindDuplicates(recs);
-  let html=`<div class="bq-group" style="display:flex;gap:0.3rem"><button type="button" class="lib-btn" data-gact="adddesign" style="flex:1">➕ Add a design</button><button type="button" class="lib-btn" data-gact="allcolors" style="flex:1">🎨 All colors</button></div>`+(dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'');
+  let html=`<div class="bq-group" style="display:flex;gap:0.3rem"><button type="button" class="lib-btn" data-gact="adddesign" style="flex:1">➕ Add a design</button><button type="button" class="lib-btn" data-gact="allcolors" style="flex:1">🎨 All colors</button><button type="button" class="lib-btn" data-gact="drilltotals" style="flex:1" title="Every color's drill count added up across this customer's designs, with an estimated shopping list">📊 Drill totals</button></div>`+(dupDel.length?`<div class="bq-group"><button type="button" class="btn btn-out" data-gact="dedupe" style="width:100%">🧹 Delete duplicates (${dupDel.length})</button><div class="small-note" style="margin:0.25rem 0 0">Keeps one of each design name — the one furthest along (Approved, then Proof, then To Do), or the first one uploaded.</div></div>`:'');
   groups.forEach(([k,label])=>{
     const list=recs.filter(r=>r.status===k); if(!list.length) return;
     let act='';
@@ -11740,6 +11740,7 @@ async function bqRenderQueue(){
     if(btn.dataset.gact==='dlproofs') bqDownloadProofs(cust);
     if(btn.dataset.gact==='dedupe') bqDelete(dupDel.map(r=>r.id),`Delete ${dupDel.length} duplicate${dupDel.length===1?'':'s'}?\n\n• `+dupDel.map(r=>r.data.batch.design+' ('+(BQ_LABEL[r.status]||r.status)+')').join('\n• ')+`\n\nOne of each design is kept. This can't be undone.`);
     if(btn.dataset.gact==='allcolors') bqShowCustomerColors(cust);
+    if(btn.dataset.gact==='drilltotals') bqDrillTotals(cust);
     if(btn.dataset.gact==='adddesign') bqAddDesign(cust);
     if(btn.dataset.gact==='finals') finalsDownloadBatch(cust);
     if(btn.dataset.gact==='sendall') bqSend(recs.filter(r=>r.status==='approved'&&!(r.data.batch.dest==='vault'?r.data.batch.sentVault:r.data.batch.sentPL)).map(r=>r.id));
@@ -12658,6 +12659,120 @@ async function bqMoveDesigns(customer){
   };
 }
 bq$('bqMoveDesigns')?.addEventListener('click',()=>bqMoveDesigns(bq$('bqCustSel').value));
+
+// ── DRILL TOTALS FOR A CUSTOMER (combined, estimated) ────────────────────────
+// Adds up every DMC color across all of a customer's designs. Made designs
+// use their exact counts; designs not made yet are estimated from their photo
+// and suggested colors (or their restricted colors). Deleted designs drop out
+// because only saved designs are counted. Square and round are kept apart,
+// since they're different drills. Exports an estimated shopping list.
+const DT_CACHE=new Map();
+function dtShape(mm){ return Number(mm)===2.5?'square':'round'; }
+function dtGrid(b,settings){
+  const mm=Number(b.drillMM||(settings&&settings.drillMM)||2.8);
+  const sz=String(b.size||'').toLowerCase();
+  if(typeof TUMBLER_GRIDS!=='undefined'&&TUMBLER_GRIDS[sz]) return TUMBLER_GRIDS[sz];
+  let m=/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(sz), w,h;
+  if(m){ w=+m[1]; h=+m[2]; } else if(settings&&settings.custW&&settings.custH){ w=+settings.custW; h=+settings.custH; } else return null;
+  const dpi=25.4/mm; return [Math.ceil(w*dpi-1e-9),Math.ceil(h*dpi-1e-9)];
+}
+function dtLoadImg(src){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=src; }); }
+async function dtEstimate(r){
+  const d=r.data, b=d.batch||{};
+  const key=r.id+'|'+(d.savedAt||'');
+  if(DT_CACHE.has(key)) return DT_CACHE.get(key);
+  const g=dtGrid(b,d.settings); if(!g||!d.image) return null;
+  let codes=(d.restrictPaletteEnabled&&d.restrictedCodes&&d.restrictedCodes.length)?d.restrictedCodes:(b.suggested&&b.suggested.codes&&b.suggested.codes.length?b.suggested.codes:null);
+  const im=await dtLoadImg(d.image);
+  if(!codes){ try{ codes=awAnalyze(im,null,awMax()).codes; }catch(e){ return null; } }
+  const pool=AW_LAB.filter(c=>codes.map(String).includes(String(c.code)));
+  if(!pool.length) return null;
+  // the part of the photo the canvas uses: centered, same shape as the canvas
+  const W=im.naturalWidth,H=im.naturalHeight, ca=g[0]/g[1], ia=W/H;
+  let sw=W,sh=H; if(ia>ca) sw=H*ca; else sh=W/ca;
+  const k=Math.min(1,160/sw,160/sh), cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(sw*k)); cv.height=Math.max(1,Math.round(sh*k));
+  const ctx=cv.getContext('2d'); ctx.drawImage(im,(W-sw)/2,(H-sh)/2,sw,sh,0,0,cv.width,cv.height);
+  const px=ctx.getImageData(0,0,cv.width,cv.height).data;
+  const cnt=new Map(); let tot=0;
+  for(let i=0;i<px.length;i+=4){ if(px[i+3]<128) continue; const c=awNearest(px[i],px[i+1],px[i+2],pool); cnt.set(String(c),(cnt.get(String(c))||0)+1); tot++; }
+  const drills=g[0]*g[1], out=new Map(); let given=0; const arr=[...cnt.entries()].sort((a,b)=>b[1]-a[1]);
+  arr.forEach(([c,n],i)=>{ const v=i===arr.length-1?drills-given:Math.round(n/tot*drills); out.set(c,v); given+=v; });
+  const res={counts:out,shape:dtShape(b.drillMM||(d.settings&&d.settings.drillMM)),exact:false,drills};
+  DT_CACHE.set(key,res); return res;
+}
+function dtExact(r){
+  const d=r.data; if(!d.indices||!d.indices.length) return null;
+  const hid=new Set(d.hiddenColors||[]), per=new Map();
+  for(const i of d.indices){ if(hid.has(i)) continue; per.set(i,(per.get(i)||0)+1); }
+  const out=new Map(); let drills=0;
+  per.forEach((n,i)=>{ const e=d.dmcMatches&&d.dmcMatches[i]; if(!e) return; const c=String(e.code); out.set(c,(out.get(c)||0)+n); drills+=n; });
+  return {counts:out,shape:dtShape(d.settings&&d.settings.drillMM),exact:true,drills};
+}
+async function dtCompute(customer){
+  const recs=(await bqCustomerRecords(customer)).filter(r=>!bqDeletedIds.has(r.id));
+  const shapes={}; let exact=0,est=0; const skipped=[];
+  try{ if(autoSaveProjectId&&indices.length&&currentBatch&&currentBatch.customer===customer){ silentAutoSave(); await bqSleep(400); } }catch(e){}
+  for(const light of recs){
+    const full=await libGet(light.id); if(!full||!full.data||!full.data.batch) continue;
+    const r={id:light.id,name:light.name,data:full.data};
+    const name=r.data.batch.design||r.name;
+    let one=dtExact(r); if(one) exact++; else { try{ one=await dtEstimate(r); }catch(e){ one=null; } if(one) est++; else { skipped.push(name); continue; } }
+    const S=shapes[one.shape]||(shapes[one.shape]={colors:new Map(),drills:0,designs:0});
+    S.drills+=one.drills; S.designs++;
+    one.counts.forEach((n,c)=>{ const o=S.colors.get(c)||{total:0,parts:[]}; o.total+=n; o.parts.push({name,n,est:!one.exact}); S.colors.set(c,o); });
+  }
+  return {recs,shapes,exact,est,skipped};
+}
+function dtEntry(code){ return DMC_ENTRIES.find(x=>String(x.code)===String(code))||{code,name:'',hex:'#ccc'}; }
+function dtSorted(map){ return [...map.entries()].sort((a,b)=>(parseInt(a[0])||1e9)-(parseInt(b[0])||1e9)||String(a[0]).localeCompare(String(b[0]))); }
+function dtStock(code,shape){
+  if(!plStock||!plStock.items) return null;
+  const c=stockNorm(code); return plStock.items.find(it=>stockNorm(it.code)===c&&(!it.shape||String(it.shape).toLowerCase()===shape))||null;
+}
+function dtText(customer,R){
+  const L=[`${customer} Estimated Shopping List`,'-'.repeat(customer.length+24),
+    `Designs: ${R.exact+R.est} (${R.exact} made, ${R.est} estimated from suggested colors)`,
+    `Estimated on ${new Date().toLocaleDateString()}. Counts are an estimate until every design is made.`];
+  for(const sh of ['square','round']){
+    const S=R.shapes[sh]; if(!S) continue; const rows=dtSorted(S.colors);
+    L.push('','-'.repeat(20),`${sh==='square'?'Square 2.5 mm':'Round 2.8 mm'}: ${S.designs} design${S.designs===1?'':'s'}`,`Total drills: ${S.drills.toLocaleString()}`,`${rows.length} colors`,'-'.repeat(20),'DMC (D)');
+    rows.forEach(([c,o])=>{ const e=dtEntry(c); L.push(`${dispCode(e,1)||c} (${e.name||''}): ${o.total.toLocaleString()}`); });
+  }
+  if(R.skipped.length) L.push('','Not counted (no photo or size): '+R.skipped.join(', '));
+  return L.join('\n');
+}
+async function bqDrillTotals(customer){
+  if(bqBusyFlag||!customer) return;
+  const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let R; bqBusy(true,'Adding up the drills…');
+  try{ R=await dtCompute(customer); } finally { bqBusy(false); }
+  const m=document.createElement('div'); m.id='bqModal';
+  const section=sh=>{ const S=R.shapes[sh]; if(!S) return '';
+    const rows=dtSorted(S.colors);
+    return `<div style="font-weight:700;font-size:0.8rem;margin:0.5rem 0 0.2rem;color:var(--red)">${sh==='square'?'■ Square 2.5 mm':'● Round 2.8 mm'} · ${S.designs} design${S.designs===1?'':'s'} · ${S.drills.toLocaleString()} drills · ${rows.length} colors</div>`+
+      rows.map(([c,o])=>{ const e=dtEntry(c), st=dtStock(c,sh); const tag=st&&/^(low|out)$/i.test(st.status||'')?`<span class="bq-badge" style="background:#fde2e2;color:#870707">${esc(String(st.status).toLowerCase())}${st.eta?' · '+esc(stockEta(st.eta)):''}</span>`:'';
+        const anyEst=o.parts.some(p=>p.est);
+        return `<details style="border-bottom:1px solid #eee;padding:0.18rem 0"><summary style="display:flex;gap:0.4rem;align-items:center;cursor:pointer;font-size:0.8rem;list-style:none"><span style="width:14px;height:14px;border-radius:3px;background:${esc(e.hex)};border:1px solid #0002;flex:none"></span><b style="min-width:4.2rem">${esc(dispCode(e,1)||c)}</b><span style="flex:1;opacity:0.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name||'')}</span>${tag}<b>${anyEst?'≈ ':''}${o.total.toLocaleString()}</b></summary>
+          <div style="font-size:0.72rem;padding:0.15rem 0 0.25rem 1.6rem;opacity:0.8">${o.parts.map(p=>`${esc(p.name)}: ${p.est?'≈ ':''}${p.n.toLocaleString()}`).join('<br>')}</div></details>`; }).join(''); };
+  m.innerHTML=`<div class="bq-card" style="width:min(560px,94vw)"><h3>📊 ${esc(customer)}: drill totals</h3>
+    <div class="small-note">${R.exact+R.est} design${R.exact+R.est===1?'':'s'}: <b>${R.exact}</b> made (exact counts), <b>${R.est}</b> not made yet (≈ estimated from their suggested colors). Deleted designs aren't counted. Tap a color to see each design.${plStock?' Stock tags are from your last Check Stock.':''}${R.skipped.length?`<br>Not counted: ${esc(R.skipped.join(', '))}.`:''}</div>
+    <div style="max-height:52vh;overflow:auto;margin:0.3rem 0">${section('square')}${section('round')}${!Object.keys(R.shapes).length?'<div class="small-note">Nothing to count yet.</div>':''}</div>
+    <div class="small-note" id="dtStatus" style="margin:0.2rem 0"></div>
+    <div class="bq-actions" style="flex-wrap:wrap"><button type="button" class="bq-cancel" id="dtClose">Close</button><button type="button" class="lib-btn" id="dtSend">📤 Send to Production Line</button><button type="button" class="bq-ok" id="dtDl">⬇ Download estimated list</button></div></div>`;
+  document.body.appendChild(m);
+  const text=dtText(customer,R), fname=bqSafe(`${customer} Estimated Shopping List`);
+  m.querySelector('#dtClose').onclick=()=>m.remove();
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  m.querySelector('#dtDl').onclick=()=>bqDownload(new Blob([text],{type:'text/plain'}),fname+'.txt');
+  m.querySelector('#dtSend').onclick=async()=>{
+    const st=m.querySelector('#dtStatus');
+    if(!plLinked()){ st.textContent='Link to the Production Line first (in the Production Line box), then try again.'; return; }
+    st.textContent='Sending…';
+    const r=await plSend({kind:'list',name:fname,text,customer,design:'Estimated Shopping List',batch:true,role:'estimate'});
+    st.textContent=r&&r.ok?'✓ Sent to the Production Line.':('Not sent: '+((r&&r.message)||'no answer'));
+  };
+}
 
 // ── UNDO / REDO ────────────────────────────────────────────────────────────
 let undoStack=[];
