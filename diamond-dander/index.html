@@ -643,7 +643,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-22b</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-22c</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -15491,26 +15491,28 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
     // Changes made while an item is open are saved to that item.
     function keepCur(){ if(!cur) return; clearTimeout(saveT); saveT=setTimeout(async()=>{ const it=items.find(i=>i.id===cur); if(!it) return; it.v=snap(); try{ await put(it); }catch(e){} render(); },400); }
     [sizeSel,paperSel,keepEl,mirEl,cutEl,lockEl].forEach(el=>el.addEventListener('change',keepCur)); [wEl,hEl].forEach(el=>el.addEventListener('input',keepCur));
+    $('piPreset')?.addEventListener('change',()=>setTimeout(keepCur,60)); // a preset picked while an item is open saves to it
     async function markPrinted(ids){
       const now=Date.now(); for(const id of ids){ const it=items.find(i=>i.id===id); if(it&&it.status!=='printed'){ it.status='printed'; it.printedAt=now; await put(it); } else if(it){ it.printedAt=now; await put(it); } }
       ids.forEach(id=>picked.delete(id)); render();
     }
     const checked=()=>items.filter(i=>picked.has(i.id));
     async function pages(list){
-      const out=[]; for(const it of list){ const im=await loadBlob(it.blob); const L=layoutFor(im,it.v); out.push({it,L,url:canvasFor(im,L,it.v.mirror).toDataURL('image/png')}); URL.revokeObjectURL(im.src); } return out;
+      const out=[]; for(const it of list){ const im=await loadBlob(it.blob); const L=layoutFor(im,it.v); out.push({it,L,cv:canvasFor(im,L,it.v.mirror)}); URL.revokeObjectURL(im.src); } return out;
     }
     async function printChecked(){
       const list=checked(); if(!list.length) return;
       const btn=$('pqPrint'); btn.disabled=true; btn.textContent='🖨 Getting them ready…';
       try{
         const P=await pages(list);
+        for(const pp of P){ const bl=await new Promise(res=>pp.cv.toBlob(res,'image/png')); pp.url=URL.createObjectURL(bl); pp.cv=null; } // light on memory, even for big batches
         const big=P.filter(p=>p.L.tooBig).map(p=>p.it.name); if(big.length&&!confirm('These are bigger than their paper and will get cut off:\n• '+big.join('\n• ')+'\n\nPrint anyway?')){ render(); return; }
         const css=P.map((p,k)=>`@page p${k}{size:${p.L.pw}in ${p.L.ph}in;margin:0}`).join('');
         const body=P.map((p,k)=>{ const ix=p.it.v.mirror?(p.L.pw-p.L.ix-p.L.iw):p.L.ix; return `<div class="pg" style="page:p${k};width:${p.L.pw}in;height:${p.L.ph}in"><img src="${p.url}" style="left:${ix}in;top:${p.L.iy}in;width:${p.L.iw}in;height:${p.L.ih}in">${p.it.v.cut?`<div class="cut" style="left:${p.L.bx}in;top:${p.L.by}in;width:${p.L.bw}in;height:${p.L.bh}in"></div>`:''}</div>`; }).join('');
         const fr=document.createElement('iframe'); fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
         const d=fr.contentDocument; d.open(); d.write(`<!DOCTYPE html><html><head><title>Print list</title><style>@page{margin:0;size:${P[0].L.pw}in ${P[0].L.ph}in}${css}html,body{margin:0;padding:0}.pg{position:relative;overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}.pg img{position:absolute}.cut{position:absolute;box-sizing:border-box;border:0.5pt solid #000}</style></head><body>${body}</body></html>`); d.close();
         const imgs=[...d.images]; await Promise.all(imgs.map(im=>im.complete?1:new Promise(r=>{ im.onload=im.onerror=r; })));
-        setTimeout(()=>{ fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(()=>fr.remove(),60000); },150);
+        setTimeout(()=>{ fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(()=>{ fr.remove(); P.forEach(pp=>URL.revokeObjectURL(pp.url)); },60000); },150);
         await markPrinted(list.map(i=>i.id));
         flashShortcutToast(`🖨 ${list.length} sent to print · moved to Printed`,2400);
       }catch(e){ alert('Could not print: '+(e&&e.message||e)); }
@@ -15523,7 +15525,7 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
         const P=await pages(list); const {jsPDF}=window.jspdf; let pdf=null;
         P.forEach(p=>{ const o=p.L.pw>p.L.ph?'landscape':'portrait';
           if(!pdf) pdf=new jsPDF({orientation:o,unit:'in',format:[p.L.pw,p.L.ph],compress:true,precision:4}); else pdf.addPage([p.L.pw,p.L.ph],o);
-          const ix=p.it.v.mirror?(p.L.pw-p.L.ix-p.L.iw):p.L.ix; pdf.addImage(p.url,'PNG',ix,p.L.iy,p.L.iw,p.L.ih,undefined,'FAST');
+          const ix=p.it.v.mirror?(p.L.pw-p.L.ix-p.L.iw):p.L.ix; pdf.addImage(p.cv,'PNG',ix,p.L.iy,p.L.iw,p.L.ih,undefined,'FAST'); p.cv=null;
           if(p.it.v.cut){ pdf.setDrawColor(0); pdf.setLineWidth(0.005); pdf.rect(p.L.bx,p.L.by,p.L.bw,p.L.bh); } });
         const nm=list.length===1?list[0].name:`Print list ${new Date().toLocaleDateString().replace(/\//g,'-')} (${list.length})`;
         pdf.save(nm.replace(/[\\/:*?"<>|]/g,'')+'.pdf');
