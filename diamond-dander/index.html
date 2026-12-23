@@ -1557,6 +1557,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
     <button type="button" class="btn" id="hcRunBtn">🩺 Run Health Check</button>
     <div id="hcReport" class="hc-report"></div>
     <div style="display:flex;gap:0.35rem;margin-top:0.4rem"><button type="button" class="btn btn-out btn-sm" id="hcCopyBtn" style="flex:1;display:none">📋 Copy report</button><button type="button" class="btn btn-out btn-sm" id="hcClearBtn" style="flex:1;display:none" title="Forget the saved error log">Clear error log</button></div>
+    <label style="display:flex;gap:0.4rem;align-items:center;margin-top:0.5rem;font-size:0.72rem;cursor:pointer"><input type="checkbox" id="vaultOn"> Use the File Vault on this computer</label>
   </div>
   <div class="sb-section" id="finalCleanupSection">
     <div class="sec-label">Final Cleanup</div>
@@ -1589,6 +1590,26 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
       <button class="btn btn-out" id="runFinalCleanupMultiBtn" disabled style="margin-top:0.5rem">🎨 Clean Selected Colors</button>
     </div>
     <div class="small-note" id="finalCleanupStatus" style="display:none;margin-top:0.4rem"></div>
+  </div>
+
+  <div class="sb-section" id="vaultSection" style="display:none">
+    <div class="sec-label">File Vault</div>
+    <div class="small-note" style="margin:0 0 0.5rem">Saves every Image, PDF and Shopping List you export into the matching File Vault folder on this computer. The nightly backup then copies them into the online File Vault.</div>
+    <button class="btn btn-out" id="vaultFolderBtn" style="margin-top:0">&#128193; Choose vault folder</button>
+    <div class="small-note" id="vaultFolderNote"></div>
+    <label style="margin:0.4rem 0 0">Save into
+      <select id="vaultDest" style="width:100%">
+        <option value="aba">Art by Diamond Dander</option>
+        <option value="vip">VIP Upgrades</option>
+        <option value="custom">Custom Art Submissions (order)</option>
+      </select></label>
+    <div id="vaultOrderWrap" style="display:none;gap:0.4rem;margin-top:0.4rem">
+      <input type="text" id="vaultNum" placeholder="Last 4 of order #" maxlength="4" inputmode="numeric" style="flex:1;min-width:0">
+      <input type="text" id="vaultLast" placeholder="Customer last name" style="flex:1;min-width:0">
+    </div>
+    <label style="display:flex;align-items:center;gap:0.4rem;margin:0.5rem 0 0.3rem;cursor:pointer"><input type="checkbox" id="vaultAuto" checked> Also save a copy in the vault when I export</label>
+    <button class="btn btn-out" id="vaultOpenBtn" style="margin-top:0.2rem">&#128279; Open the online File Vault</button>
+    <div class="small-note" id="vaultLog" style="margin-top:0.4rem"></div>
   </div>
 
   <div class="sb-section adv-only" style="display:none">
@@ -9339,7 +9360,8 @@ exportPdfBtn.addEventListener('click',async()=>{
     const pdfFileName=`${pdfSafeTitle}.pdf`;
     if(window.__pdfCapture){ window.__pdfCapture.pdf=pdf; window.__pdfCapture.name=pdfFileName; }
     else { pdf.save(pdfFileName);
-    plSendPdf(pdfFileName,pdf); } // also goes to the Production Line when linked
+    plSendPdf(pdfFileName,pdf); // also goes to the Production Line when linked
+    if(window.vaultSave) try{ vaultSave('pdf',pdfFileName,pdf.output('blob')); }catch(e){} }
   } catch(err){
     if(window.__pdfCapture) window.__pdfCapture.error=err.message; else alert('PDF export failed. Try a smaller canvas size or fewer colors.\n\n'+err.message);
   }
@@ -9418,6 +9440,7 @@ function saveCanvasPNG(){
   link.download=`${fileNamePrefix()}${formatIn(wIn)}x${formatIn(hIn)}in-${tag}.png`;
   link.href=off.toDataURL('image/png');
   link.click();
+  if(window.vaultSave) try{ const vn=link.download; off.toBlob(b=>{ if(b) vaultSave('img',vn,b); },'image/png'); }catch(e){}
 }
 
 function buildProjectData(){
@@ -11037,6 +11060,7 @@ exportTxtBtn.addEventListener('click',()=>{
   a.download=`${safeTitle} Shopping List.txt`;
   a.click();
   plSendShoppingList(`${safeTitle} Shopping List`,lines.join('\n')); // also goes to the Production Line when linked
+  if(window.vaultSave) try{ vaultSave('shop',`${safeTitle} Shopping List.txt`,blob); }catch(e){}
 });
 
 // ── PRODUCTION LINE LINK ───────────────────────────────────────────────────
@@ -11350,6 +11374,84 @@ plStockStatusEl.textContent=stockSummaryText();
   }catch(e){} },1500); })();
 
 
+// ── FILE VAULT LINK ──────────────────────────────────────────────────────────
+// Saves each exported Image / PDF / Shopping List into the matching folder of the File Vault folder on this
+// computer (Art by Diamond Dander, VIP Upgrades, or Custom Art Submissions > CB25#### Lastname). The nightly
+// backup then copies them into the online File Vault. Best-effort: exporting itself behaves exactly as before.
+const VAULT_URL='https://claude.ai/artifact/CNUoXCLC4mzFhC2pN6CGFB';
+const VAULT_CFG_KEY='abdVaultCfg';
+let vaultDir=null;
+// Off unless this computer turned it on (the checkbox under Health Check, or opening the app once with ?vault=on).
+const VAULT_ON_KEY='studioVaultOn';
+try{ const q=new URLSearchParams(location.search).get('vault'); if(q==='on'||q==='off') localStorage.setItem(VAULT_ON_KEY,q==='on'?'1':'0'); }catch(e){}
+const vaultOn=(()=>{ try{ return localStorage.getItem(VAULT_ON_KEY)==='1'; }catch(e){ return false; } })();
+(function(){ const cb=document.getElementById('vaultOn'); if(!cb) return; cb.checked=vaultOn;
+  cb.addEventListener('change',()=>{ try{ localStorage.setItem(VAULT_ON_KEY,cb.checked?'1':'0'); }catch(e){}
+    if(confirm('Reload the Studio now to turn the File Vault '+(cb.checked?'on':'off')+'? Save your design first.')) location.href=location.pathname; }); })();
+(function(){
+  if(!vaultOn) return;
+  document.getElementById('vaultSection').style.display='';
+  const $=id=>document.getElementById(id);
+  const canPick=typeof window.showDirectoryPicker==='function';
+  const cfgGet=()=>{ try{ return JSON.parse(localStorage.getItem(VAULT_CFG_KEY)||'{}'); }catch(e){ return {}; } };
+  const cfgSave=()=>{ try{ localStorage.setItem(VAULT_CFG_KEY,JSON.stringify({dest:$('vaultDest').value,num:$('vaultNum').value,last:$('vaultLast').value,auto:$('vaultAuto').checked})); }catch(e){} };
+  function idb(){ return new Promise((res,rej)=>{ const q=indexedDB.open('studioVault',1); q.onupgradeneeded=()=>q.result.createObjectStore('h'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+  async function idbGet(k){ try{ const d=await idb(); return await new Promise(r=>{ const q=d.transaction('h').objectStore('h').get(k); q.onsuccess=()=>r(q.result); q.onerror=()=>r(null); }); }catch(e){ return null; } }
+  async function idbSet(k,v){ try{ const d=await idb(); await new Promise(r=>{ const t=d.transaction('h','readwrite'); t.objectStore('h').put(v,k); t.oncomplete=()=>r(); t.onerror=()=>r(); }); }catch(e){} }
+  function note(){
+    const n=$('vaultFolderNote'), b=$('vaultFolderBtn');
+    if(!canPick){ n.textContent="This browser can't save into a folder you pick. Use Chrome or Edge on a computer."; b.style.display='none'; return; }
+    n.textContent=vaultDir?('Vault folder: '+vaultDir.name+' (you may be asked to allow access once after reopening the app)'):'No vault folder chosen yet. Pick E:\\ART BY DIAMOND DANDER FILE VAULT.';
+    b.textContent=vaultDir?'📁 Change vault folder':'📁 Choose vault folder';
+  }
+  function log(msg,err){ const l=$('vaultLog'); l.textContent=msg; l.style.color=err?'var(--red)':''; }
+  function syncUi(){ $('vaultOrderWrap').style.display=$('vaultDest').value==='custom'?'flex':'none'; }
+  const cfg=cfgGet();
+  if(cfg.dest) $('vaultDest').value=cfg.dest;
+  if(cfg.num) $('vaultNum').value=cfg.num;
+  if(cfg.last) $('vaultLast').value=cfg.last;
+  if(cfg.auto===false) $('vaultAuto').checked=false;
+  ['change','input'].forEach(ev=>['vaultDest','vaultNum','vaultLast','vaultAuto'].forEach(id=>$(id).addEventListener(ev,()=>{ syncUi(); cfgSave(); })));
+  syncUi();
+  $('vaultFolderBtn').addEventListener('click',async()=>{
+    if(!canPick) return;
+    try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'abdVault'}); vaultDir=h; await idbSet('dir',h); note(); log('Vault folder connected.'); }catch(e){}
+  });
+  $('vaultOpenBtn').addEventListener('click',()=>{ try{ window.open(VAULT_URL,'_blank','noopener'); }catch(e){} });
+  (async()=>{ vaultDir=(await idbGet('dir'))||null; note(); })();
+
+  const safe=s=>String(s||'').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim();
+  function vaultParts(kind){
+    const dest=$('vaultDest').value; let top;
+    if(dest==='custom'){
+      const num=$('vaultNum').value.trim(), last=safe($('vaultLast').value);
+      if(!/^\d{4}$/.test(num)) throw new Error('enter the last 4 digits of the order number first');
+      if(!last) throw new Error("enter the customer's last name first");
+      top=['Custom Art Submissions','CB25'+num+' '+last.charAt(0).toUpperCase()+last.slice(1)];
+    } else top=[dest==='vip'?'VIP Upgrades':'Art by Diamond Dander'];
+    const shape=(typeof drillMM!=='undefined'&&drillMM===2.8)?'Round':'Square';
+    if(kind==='img') return top.concat(['Image']);
+    if(kind==='pdf') return top.concat(['Original PDF',shape]);
+    return top.concat(['Shopping List',shape]);
+  }
+  window.vaultSave=async function(kind,name,blob,force){
+    try{
+      if(!force&&!$('vaultAuto').checked) return false;
+      if(!vaultDir){ log('Not saved to the vault: choose the vault folder first (File Vault section).',true); return false; }
+      const parts=vaultParts(kind);
+      let p=await vaultDir.queryPermission({mode:'readwrite'});
+      if(p!=='granted') p=await vaultDir.requestPermission({mode:'readwrite'});
+      if(p!=='granted') throw new Error('allow access to the vault folder, then export again');
+      let d=vaultDir;
+      for(const part of parts) d=await d.getDirectoryHandle(safe(part),{create:true});
+      const fh=await d.getFileHandle(safe(name),{create:true});
+      const w=await fh.createWritable(); await w.write(blob); await w.close();
+      log('✓ '+safe(name)+' → '+parts.join(' › ')); return true;
+    }catch(e){ log('Not saved to the vault: '+(e&&e.message||e)+'. (The file was still downloaded as usual.)',true); return false; }
+  };
+})();
+
+
 // ── BATCH UPLOAD & CUSTOMER QUEUE ───────────────────────────────────────────
 // Each uploaded image becomes a Saved Project named "<customer> – <design>" with client = customer #.
 // Status moves To Do → Proof → Approved (rec.status, mirrored in data.batch.status so it syncs).
@@ -11653,7 +11755,7 @@ async function bqSetRoute(id){
 async function bqSendOne(rec){
   const b=rec.data.batch;
   if(b.dest==='vault'){
-    if(typeof window.vaultSave!=='function') throw new Error('the File Vault only works from your File Vault copy on the laptop');
+    if(typeof window.vaultSave!=='function') throw new Error('the File Vault is off on this computer. Turn it on under Health Check');
   } else if(!(typeof plLinked==='function'&&plLinked())) throw new Error('link the Production Line first (Production Line box, under Save)');
   await bqOpen(rec.id);
   if(!indices.length) throw new Error('this design has no pattern yet');
@@ -12196,7 +12298,7 @@ function bqPatternPdf(title){
 // HLU Owner Center tests the app itself; this one looks at YOUR browser, saved work and links.
 const HC_LABEL=([...document.querySelectorAll('span[title^="Confirms which copy"]')].map(e=>e.textContent).join(' '))||'';
 const HC_BUILD=(HC_LABEL.match(/build (\d{4}-\d{2}-\d{2}[a-z])/)||[])[1]||'';
-const HC_KIND=/iPad build/.test(HC_LABEL)?'ipad':(typeof window.vaultSave==='function'?'vault':'laptop');
+const HC_KIND=/iPad build/.test(HC_LABEL)?'ipad':'laptop';
 const HC_LIVE=HC_KIND==='ipad'?'https://herlayersunfold.github.io/studio-apps/ipad/':'https://herlayersunfold.github.io/studio-apps/diamond-dander/';
 let hcLast=[];
 function hcErrorsSaved(){ try{ return JSON.parse(localStorage.getItem('hcErrors')||'[]'); }catch(e){ return []; } }
@@ -12220,7 +12322,7 @@ async function hcRun(){
     const live=((await r.text()).match(/(\d{4}-\d{2}-\d{2}[a-z])/)||[])[1]||'';
     if(!live) add('warn','Version',`This is build ${HC_BUILD}. Couldn't read the newest version number.`);
     else if(live===HC_BUILD) add('ok','Version',`Newest version (${HC_BUILD}).`);
-    else if(live>HC_BUILD) add('warn','Version',`This is build ${HC_BUILD}, but ${live} is out.`+(HC_KIND==='vault'?' Ask Claude for the newest File Vault copy.':' Reload to get it.'),HC_KIND==='vault'?null:{label:'Reload',fn:()=>{ location.href=location.pathname+'?v='+live; }});
+    else if(live>HC_BUILD) add('warn','Version',`This is build ${HC_BUILD}, but ${live} is out.`+' Reload to get it.',{label:'Reload',fn:()=>{ location.href=location.pathname+'?v='+live; }});
     else add('ok','Version',`Build ${HC_BUILD} (newer than the site's ${live}).`);
   }catch(e){ add('warn','Version',`This is build ${HC_BUILD}. Couldn't check online for a newer one (offline?).`); }
   // 2. Errors
@@ -12270,7 +12372,7 @@ async function hcRun(){
     else add('ok','Production Line','Not linked right now. Link it before sending approved designs.');
   }
   // 8. File Vault
-  if(HC_KIND==='vault'){
+  if(typeof window.vaultSave==='function'){
     try{
       if(typeof vaultDir==='undefined'||!vaultDir) add('warn','File Vault','No vault folder chosen yet (File Vault section).');
       else { const p=await vaultDir.queryPermission({mode:'readwrite'}); add(p==='granted'?'ok':'warn','File Vault',p==='granted'?'Vault folder is connected.':'The browser needs your OK to use the vault folder again.',p==='granted'?null:{label:'Allow',fn:async()=>{ try{ await vaultDir.requestPermission({mode:'readwrite'}); }catch(e){} hcRun(); }}); }
@@ -12297,7 +12399,7 @@ function hcReportText(){
 bq$('hcRunBtn')?.addEventListener('click',hcRun);
 bq$('hcCopyBtn')?.addEventListener('click',async()=>{ const t=hcReportText(); try{ await navigator.clipboard.writeText(t); bq$('hcCopyBtn').textContent='✓ Copied — paste it to Claude'; }catch(e){ prompt('Copy this report:',t); } setTimeout(()=>{ bq$('hcCopyBtn').textContent='📋 Copy report'; },2500); });
 bq$('hcClearBtn')?.addEventListener('click',()=>{ if(!confirm('Forget the saved error log?')) return; try{ localStorage.removeItem('hcErrors'); }catch(e){} window.__hcErrors=[]; hcRun(); });
-if(HC_KIND!=='vault') document.querySelectorAll('.hc-vault-only').forEach(e=>e.remove());
+if(typeof window.vaultSave!=='function') document.querySelectorAll('.hc-vault-only').forEach(e=>e.remove());
 // Opened from the HLU Owner Center with ?health=1 → open the Health Check and run it.
 if(/[?&]health=1/.test(location.search)) setTimeout(()=>{
   const s=bq$('healthSection'); if(s&&!s.classList.contains('open')) s.querySelector('.sb-section-toggle')?.click();
@@ -15870,6 +15972,28 @@ if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){
   window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(e){ console.warn('offline mode unavailable',e); }); });
 }
 if(navigator.storage && navigator.storage.persist){ try{ navigator.storage.persist(); }catch(e){} }
+</script>
+<script>
+// Shared app: when anyone publishes a new version, every open Studio offers it (checked every 5 minutes and when you come back to it).
+(function(){
+  if(!/^https?:/.test(location.protocol)||typeof HC_BUILD==='undefined'||!HC_BUILD) return;
+  let shown='', last=0;
+  async function check(){
+    if(Date.now()-last<60000) return; last=Date.now();
+    try{
+      const t=await (await fetch('sw.js?check='+Date.now(),{cache:'no-store'})).text();
+      const live=(t.match(/CACHE='[a-z-]+?-(\d{4}-\d{2}-\d{2}[a-z])'/)||[])[1]||'';
+      if(!live||live<=HC_BUILD||live===shown) return; shown=live;
+      document.getElementById('newBuildBar')?.remove();
+      const b=document.createElement('div'); b.id='newBuildBar'; b.setAttribute('role','status');
+      b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99998;background:#111;color:#fff;border-radius:12px;padding:0.7rem 0.9rem;display:flex;gap:0.7rem;align-items:center;flex-wrap:wrap;justify-content:center;max-width:92vw;font-size:0.85rem;box-shadow:0 8px 28px rgba(0,0,0,0.35)';
+      b.innerHTML='<span>A new version of the Studio is ready. Save your design, then update.</span><button type="button" style="font:inherit;font-weight:700;background:#870707;color:#fff;border:0;border-radius:999px;padding:0.5rem 1rem;cursor:pointer">Update now</button><button type="button" style="font:inherit;background:none;color:#fff;border:0;text-decoration:underline;cursor:pointer">Later</button>';
+      const [u,l]=b.querySelectorAll('button'); u.onclick=()=>location.reload(); l.onclick=()=>{ b.remove(); setTimeout(()=>{ shown=''; },1800000); };
+      document.body.appendChild(b);
+    }catch(e){}
+  }
+  setTimeout(check,4000); setInterval(check,300000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+})();
 </script>
 </body>
 </html>

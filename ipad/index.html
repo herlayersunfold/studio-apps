@@ -16537,5 +16537,27 @@ if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){
 }
 if(navigator.storage && navigator.storage.persist){ try{ navigator.storage.persist(); }catch(e){} }
 </script>
+<script>
+// Shared app: when anyone publishes a new version, every open Studio offers it (checked every 5 minutes and when you come back to it).
+(function(){
+  if(!/^https?:/.test(location.protocol)||typeof HC_BUILD==='undefined'||!HC_BUILD) return;
+  let shown='', last=0;
+  async function check(){
+    if(Date.now()-last<60000) return; last=Date.now();
+    try{
+      const t=await (await fetch('sw.js?check='+Date.now(),{cache:'no-store'})).text();
+      const live=(t.match(/CACHE='[a-z-]+?-(\d{4}-\d{2}-\d{2}[a-z])'/)||[])[1]||'';
+      if(!live||live<=HC_BUILD||live===shown) return; shown=live;
+      document.getElementById('newBuildBar')?.remove();
+      const b=document.createElement('div'); b.id='newBuildBar'; b.setAttribute('role','status');
+      b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99998;background:#111;color:#fff;border-radius:12px;padding:0.7rem 0.9rem;display:flex;gap:0.7rem;align-items:center;flex-wrap:wrap;justify-content:center;max-width:92vw;font-size:0.85rem;box-shadow:0 8px 28px rgba(0,0,0,0.35)';
+      b.innerHTML='<span>A new version of the Studio is ready. Save your design, then update.</span><button type="button" style="font:inherit;font-weight:700;background:#870707;color:#fff;border:0;border-radius:999px;padding:0.5rem 1rem;cursor:pointer">Update now</button><button type="button" style="font:inherit;background:none;color:#fff;border:0;text-decoration:underline;cursor:pointer">Later</button>';
+      const [u,l]=b.querySelectorAll('button'); u.onclick=()=>location.reload(); l.onclick=()=>{ b.remove(); setTimeout(()=>{ shown=''; },1800000); };
+      document.body.appendChild(b);
+    }catch(e){}
+  }
+  setTimeout(check,4000); setInterval(check,300000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+})();
+</script>
 </body>
 </html>
