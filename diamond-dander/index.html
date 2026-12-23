@@ -216,6 +216,8 @@ body.space-panning #diamondCanvas,body.space-panning .canvas-wrap{cursor:grabbin
 .pq-nm b,.pq-nm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pq-nm span{opacity:0.7;font-size:0.68rem}
 .pq-row .lib-btn{padding:0.2rem 0.4rem;flex:none}
+.pq-grp{font-size:0.72rem;font-weight:800;color:var(--red);text-transform:uppercase;letter-spacing:0.04em;padding:0.4rem 0.2rem 0.15rem;border-bottom:2px solid var(--red)}
+.pq-grp span{opacity:0.7;font-weight:600}
 .crop-box-frame{position:relative;width:100%;border-radius:5px;overflow:hidden;background:#222;touch-action:none}
 #cropBoxImageCanvas{display:block;width:100%;height:auto;cursor:default}
 .crop-frame:active{cursor:grabbing}
@@ -643,7 +645,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-22e</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-22f</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -812,6 +814,10 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
     <div class="small-note" style="margin-bottom:0.5rem">Print a picture at the size you want (no grid, no letters, no watermark), or print the design on the canvas with its grid and letters, like an imported Dotterly design. Your pattern isn't changed.</div>
     <label class="btn btn-out" id="pqAddLbl" style="display:block;text-align:center;cursor:pointer;margin-bottom:0.4rem">🖼 Choose images to print<input type="file" id="piInput" accept="image/*" multiple style="display:none"></label>
     <button type="button" class="btn" id="piCanvasBtn" style="margin:0 0 0.4rem">🖨 Print the design on the canvas</button>
+    <div style="display:flex;gap:0.3rem;margin:0 0 0.5rem">
+      <label class="btn btn-out" style="flex:1;text-align:center;cursor:pointer;margin:0;font-size:0.72rem" title="Pick many Dotterly PDFs; each is added to the print list at its own size">📥 Add Dotterly PDFs<input type="file" id="pqPdfIn" accept="application/pdf,.pdf" multiple style="display:none"></label>
+      <button type="button" class="btn btn-out" id="pqSavedBtn" style="flex:1;margin:0;font-size:0.72rem" title="Tick designs from your Saved Projects; letters are flipped for the tumbler">📥 Add saved designs</button>
+    </div>
     <button type="button" class="btn btn-out" id="pqAddDesign" style="margin:0 0 0.5rem" title="Puts the design on the canvas into the print list so you can print it with your other images">📥 Add the design to the print list</button>
     <div id="pqBox" style="border:1px solid var(--border-strong);border-radius:6px;padding:0.4rem;margin:0 0 0.5rem">
       <div style="display:flex;gap:0.3rem;margin-bottom:0.35rem"><button type="button" class="pq-tab active" id="pqTabTodo">To print (0)</button><button type="button" class="pq-tab" id="pqTabDone">Printed (0)</button></div>
@@ -15102,6 +15108,17 @@ updateCollapseButtons();
     else loadFile(f); });
   document.getElementById('importDesignRecheck').addEventListener('click',()=>{ if(img && !(result&&result.fromPdf)) readGrid(); });
   buildBtn.addEventListener('click',build);
+  // For the print list's "Add Dotterly PDFs": read one PDF without building it on the canvas.
+  window.__idParsePdf=async file=>{
+    result=null; const oa=window.alert; let msg=null; window.alert=m=>{ msg=m; };
+    try{ await loadPdf(file); } finally { window.alert=oa; }
+    if(!result||!result.fromPdf) throw new Error(msg||'could not be read');
+    const r=result; result=null; panel.style.display='none';
+    const codes=[...new Set(r.match.map(m=>m.code))].sort((x,y)=>(codeNum(x)-codeNum(y))||String(x).localeCompare(String(y)));
+    const palIdx=r.match.map(m=>codes.indexOf(m.code)); const entryOf={}; r.match.forEach(m=>{ entryOf[m.code]=m; });
+    const sr={}; codes.forEach((c,i)=>{ sr[i]=i; });
+    return {cols:r.cols,rows:r.rows,drillMM:r.drillMM||2.8,indices:Array.from(r.cellCl,k=>palIdx[k]),palette:codes.map(c=>hexToRgb(entryOf[c].hex)),symbolRank:sr,imported:true};
+  };
 })();
 
 // ── MY WATERMARK (imported designs only) ────────────────────────────────────
@@ -15465,8 +15482,14 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
       $('pqTabTodo').textContent=`To print (${todo.length})`; $('pqTabDone').textContent=`Printed (${done.length})`;
       $('pqTabTodo').classList.toggle('active',tab==='todo'); $('pqTabDone').classList.toggle('active',tab==='done');
       let list=(tab==='todo'?todo:done).filter(i=>!q||i.name.toLowerCase().includes(q));
-      list.sort((a,b)=>tab==='todo'?a.added-b.added:(b.printedAt||0)-(a.printedAt||0));
-      $('pqList').innerHTML=list.length?list.map(i=>`<div class="pq-row${i.id===cur?' pq-cur':''}" data-id="${i.id}">
+      // Printed: grouped by tumbler size (3, 12, 20, 30 oz, then other sizes), A–Z inside each group.
+      const GORD=['tumbler3','tumbler12','tumbler20','tumbler30',''];
+      const grp=i=>{ if(i.tumbler) return i.tumbler; if(/^tumbler/.test(i.v.size)) return i.v.size; const m=/(\d+)\s*-?\s*oz/i.exec(i.name); return m&&TUMBLER_GRIDS['tumbler'+m[1]]?'tumbler'+m[1]:''; };
+      const abc=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
+      if(tab==='todo') list.sort((a,b)=>a.added-b.added); else list.sort((a,b)=>(GORD.indexOf(grp(a))-GORD.indexOf(grp(b)))||abc(a,b));
+      let lastG=null;
+      const head=i=>{ if(tab!=='done') return ''; const g=grp(i); if(g===lastG) return ''; lastG=g; const n=list.filter(x=>grp(x)===g).length; return `<div class="pq-grp">${g?g.replace('tumbler','')+' oz tumbler':'Other sizes'} <span>(${n})</span></div>`; };
+      $('pqList').innerHTML=list.length?list.map(i=>head(i)+`<div class="pq-row${i.id===cur?' pq-cur':''}" data-id="${i.id}">
         <input type="checkbox" class="pq-cb" ${picked.has(i.id)?'checked':''}>
         <img src="${i.thumb}" alt="">
         <div class="pq-nm"><b>${esc(i.name)}</b><span>${esc(sizeText(i.v))}${i.v.mirror?' · mirrored':''}${i.status==='printed'&&i.printedAt?' · printed '+new Date(i.printedAt).toLocaleDateString():''}</span></div>
@@ -15555,6 +15578,75 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
         tab='todo'; await refresh(); cur=it.id; render();
         flashShortcutToast('📥 Design added to the print list',2000);
       }catch(e){ alert('Could not add the design: '+(e&&e.message||e)); }
+    });
+    // ── Add many finished designs at once (Dotterly PDFs, or saved Studio designs) ──
+    // Each is drawn in the background with its grid and letters, so the design
+    // that's open on the canvas is never touched.
+    function tumblerKeyOf(cols,rows,mm){ const t=Object.entries(TUMBLER_GRIDS).find(([k,[w,h]])=>w===cols&&h===rows); return t&&Math.abs((mm||2.8)-2.8)<0.01?t[0]:''; }
+    async function designBlob(d){
+      const sv={indices,palette,symbolRank,scatterCells,mysteryMode,flipSymbolsEnabled}; const symEl=document.getElementById('symSet'), symOld=symEl.value;
+      let c;
+      try{
+        indices=d.indices; palette=d.palette; symbolRank=d.symbolRank; scatterCells=new Set(d.scatter||[]); mysteryMode=false; flipSymbolsEnabled=!!d.flip;
+        if(d.symSet&&[...symEl.options].some(o=>o.value===d.symSet)) symEl.value=d.symSet;
+        const gap=1, cell=Math.max(8,Math.min(30,Math.floor(12000/Math.max(d.cols,d.rows))-gap));
+        c=document.createElement('canvas'); c.width=d.cols*(cell+gap)+gap; c.height=d.rows*(cell+gap)+gap;
+        const ctx=c.getContext('2d'); renderGrid(ctx,d.cols,d.rows,cell,getGridLineColor());
+        if(d.imported&&typeof wm!=='undefined'&&wm.on&&typeof wmImg!=='undefined'&&wmImg&&wmImg.naturalWidth) drawWatermarks(ctx,0,0,c.width,c.height,true);
+      } finally {
+        ({indices,palette,symbolRank,scatterCells,mysteryMode,flipSymbolsEnabled}=sv); symEl.value=symOld;
+      }
+      return await new Promise(res=>c.toBlob(res,'image/png'));
+    }
+    async function addDesign(d,name){
+      const blob=await designBlob(d); if(!blob) throw new Error('too big to draw');
+      const mm=d.drillMM||2.8, v=Object.assign(snap(),{size:'custom',w:String(r2(d.cols*mm/25.4)),h:String(r2(d.rows*mm/25.4)),lock:true,keep:true,mirror:false});
+      const it=await addBlob(blob,name,v); it.tumbler=tumblerKeyOf(d.cols,d.rows,mm); await put(it); return it;
+    }
+    function pickModal(title,note,rows,flipDefault,searchable){
+      return new Promise(res=>{
+        const m=document.createElement('div'); m.id='bqModal';
+        m.innerHTML=`<div class="bq-card" style="width:min(540px,94vw)"><h3>${title}</h3><div class="small-note">${note}</div>
+          ${searchable?'<input type="search" id="bpSearch" placeholder="Find by name…" style="width:100%;margin:0.3rem 0">':''}
+          <div style="display:flex;gap:0.3rem;margin:0.3rem 0"><button type="button" class="lib-btn" id="bpAll">Tick all</button><button type="button" class="lib-btn" id="bpNone">Untick all</button><label style="margin-left:auto;font-size:0.74rem;display:flex;gap:0.3rem;align-items:center"><input type="checkbox" id="bpFlipAll" ${flipDefault?'checked':''} style="width:auto;margin:0"> Flip letters on all</label></div>
+          <div id="bpList" style="max-height:48vh;overflow:auto;border:1px solid #ddd;border-radius:6px;padding:0.2rem 0.4rem">${rows.map((r,i)=>`<div class="bp-row" data-i="${i}" style="display:flex;gap:0.4rem;align-items:center;font-size:0.78rem;padding:0.25rem 0;border-bottom:1px solid #f0f0f0"><input type="checkbox" class="bp-on" ${r.on?'checked':''} style="width:auto;margin:0"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(r.name)}</b>${r.sub?` <span style="opacity:0.65">${esc(r.sub)}</span>`:''}</span><label style="display:flex;gap:0.2rem;align-items:center;font-size:0.72rem;white-space:nowrap"><input type="checkbox" class="bp-flip" ${flipDefault?'checked':''} style="width:auto;margin:0"> Flip letters</label></div>`).join('')}</div>
+          <div class="small-note" id="bpStatus" style="margin-top:0.3rem"></div>
+          <div class="bq-actions"><button type="button" class="bq-cancel">Cancel</button><button type="button" class="bq-ok">Add to print list</button></div></div>`;
+        document.body.appendChild(m);
+        const q=s=>m.querySelector(s), all=()=>[...m.querySelectorAll('.bp-row')];
+        q('#bpAll').onclick=()=>all().forEach(r=>{ if(r.style.display!=='none') r.querySelector('.bp-on').checked=true; });
+        q('#bpNone').onclick=()=>all().forEach(r=>r.querySelector('.bp-on').checked=false);
+        q('#bpFlipAll').onchange=e=>all().forEach(r=>r.querySelector('.bp-flip').checked=e.target.checked);
+        if(searchable) q('#bpSearch').oninput=e=>{ const t=e.target.value.trim().toLowerCase(); all().forEach(r=>{ r.style.display=!t||rows[r.dataset.i].name.toLowerCase().includes(t)?'flex':'none'; }); };
+        q('.bq-cancel').onclick=()=>{ m.remove(); res(null); };
+        q('.bq-ok').onclick=()=>{ const sel=all().filter(r=>r.querySelector('.bp-on').checked).map(r=>({i:+r.dataset.i,flip:r.querySelector('.bp-flip').checked})); if(!sel.length){ q('#bpStatus').textContent='Tick at least one.'; return; } res({sel,modal:m}); };
+      });
+    }
+    async function runAdds(pick,job){
+      const {sel,modal}=pick; const st=modal.querySelector('#bpStatus'); modal.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+      let ok=0; const fails=[];
+      for(let k=0;k<sel.length;k++){ st.textContent=`Adding ${k+1} of ${sel.length}…`; await new Promise(r=>setTimeout(r,30)); try{ await job(sel[k]); ok++; }catch(e){ fails.push(e.message||String(e)); } }
+      modal.remove(); tab='todo'; await refresh();
+      if(fails.length) alert(`Added ${ok} of ${sel.length} to the print list.\n\nNot added:\n• `+fails.join('\n• ')); else flashShortcutToast(`📥 ${ok} added to To print`,2400);
+    }
+    $('pqPdfIn')?.addEventListener('change',async e=>{
+      const files=[...e.target.files]; e.target.value=''; if(!files.length) return;
+      const nm=f=>f.name.replace(/\.pdf$/i,'').replace(/_+/g,' ').trim();
+      const pick=await pickModal('📥 Add Dotterly PDFs to the print list','Each one is read exactly and added at its own size. Dotterly letters are usually flipped already, so Flip letters is off.',files.map(f=>({name:nm(f),sub:'',on:true})),false,false);
+      if(!pick) return;
+      await runAdds(pick,async s=>{ const f=files[s.i]; let d; try{ d=await window.__idParsePdf(f); }catch(err){ throw new Error(nm(f)+': '+(err.message||err)); } d.flip=s.flip; await addDesign(d,nm(f)); });
+    });
+    $('pqSavedBtn')?.addEventListener('click',async()=>{
+      let recs=[]; try{ recs=(await libListLight()).filter(r=>r&&r.id); }catch(e){}
+      if(!recs.length){ alert('No saved designs yet.'); return; }
+      recs.sort((a,b)=>String(b.savedAt||'').localeCompare(String(a.savedAt||'')));
+      const pick=await pickModal('📥 Add saved Studio designs to the print list','Tick the designs to add. Studio designs get their letters flipped for the tumbler (you can untick Flip letters on any).',recs.map(r=>({name:r.name||r.id,sub:r.client?'· '+r.client:'',on:false})),true,true);
+      if(!pick) return;
+      await runAdds(pick,async s=>{
+        const r=recs[s.i]; const full=await libGet(r.id); const d=full&&full.data;
+        if(!d||!d.indices||!d.indices.length) throw new Error((r.name||r.id)+': not made yet (no pattern)');
+        await addDesign({cols:d.grid.gridW,rows:d.grid.gridH,drillMM:(d.settings&&d.settings.drillMM)||2.8,indices:d.indices,palette:d.palette,symbolRank:d.symbolRank||{},scatter:d.scatterCells,symSet:d.settings&&d.settings.symSet,imported:!!d.importedDesign,flip:s.flip},String(r.name||r.id).replace(/\s*[–—]\s*/g,' '));
+      });
     });
     $('pqTabTodo').onclick=()=>{ tab='todo'; render(); }; $('pqTabDone').onclick=()=>{ tab='done'; render(); };
     $('pqSearch').addEventListener('input',render);
