@@ -556,6 +556,8 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
 .bq-tag{display:inline-block;font-size:0.6rem;font-weight:800;padding:0.05rem 0.35rem;border-radius:999px;border:1px solid var(--red);color:var(--red);background:#fff;margin-left:0.2rem;cursor:pointer}
 .bq-tag.vault{border-color:#555;color:#333}
 .bq-badge{display:inline-block;font-size:0.58rem;font-weight:800;padding:0.02rem 0.35rem;border-radius:999px;margin-left:0.35rem;vertical-align:middle;letter-spacing:0.03em}
+.bq-badge.st-waiting{background:#fff3cd;color:#8a5a00}
+.bq-badge.st-rendered{background:#e3f6e9;color:#1a7a3c}
 .bq-badge.bq-todo{background:#eee;color:#555}
 .bq-badge.bq-proof{background:#fff3cd;color:#8a5a00}
 .bq-badge.bq-approved{background:#870707;color:#fff}
@@ -645,7 +647,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-24c</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-24d</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -1539,6 +1541,8 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
     <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.4rem">
       <select id="projectStatusFilter" style="flex:1" title="Filter the list by status">
         <option value="all">All projects</option>
+        <option value="waiting">⏳ Waiting to Render</option>
+        <option value="rendered">🖨️ Rendered, Ready to Print</option>
         <option value="in-progress">In progress only</option>
         <option value="todo">Batch: To Do</option>
         <option value="proof">Batch: Proof</option>
@@ -9121,7 +9125,7 @@ document.querySelectorAll('.threshold-chip').forEach(chip=>{
 // ── PDF EXPORT ─────────────────────────────────────────────────────────────
 // Default export name: the name the pattern is saved under, or "Diamond Art (WxH)" if it hasn't been saved.
 function defaultExportTitle(wIn,hIn){
-  const saved=(typeof projectNameInput!=='undefined' && projectNameInput) ? String(projectNameInput.value||'').trim() : '';
+  const saved=(typeof projectNameInput!=='undefined' && projectNameInput) ? plainName(projectNameInput.value).trim() : '';
   return saved || `Diamond Art (${formatIn(wIn)}x${formatIn(hIn)})`;
 }
 
@@ -9930,10 +9934,27 @@ function libDelete(id,opts){
 // IndexedDB has no partial-update, but read+write of one record is fast
 // regardless of how large its pattern data is, same cost as any other
 // save here.
+// Where a project stands. "waiting" = it was sent to Shopify and still has to be rendered (older ones only have the client name).
+// "rendered" = its PDF went to the Production Line, or it was marked by hand: ready to print.
+const WAIT_PRE='WAITING – ', WAIT_CLIENT='Waiting to Render', DONE_CLIENT='Rendered, Ready to Print';
+const stageOf=it=>(it&&it.status)||((it&&(it.client||'').trim()===WAIT_CLIENT)?'waiting':'in-progress');
+const plainName=n=>{ const s=String(n||''); return s.startsWith(WAIT_PRE)?s.slice(WAIT_PRE.length):s; };
+async function markRendered(id){
+  const rec=await libGet(id); if(!rec||stageOf(rec)!=='waiting') return '';
+  let nid=plainName(rec.id); if(nid!==rec.id&&await libGet(nid)) nid+=' (rendered)';
+  if(nid!==rec.id&&await libGet(nid)) nid=rec.id;
+  await libSave(Object.assign({},rec,{id:nid,name:nid,status:'rendered',client:(rec.client||'').trim()===WAIT_CLIENT?DONE_CLIENT:rec.client}));
+  if(autoSaveProjectId===id){ startAutoSave(nid); projectNameInput.value=nid; const c=document.getElementById('projectClient'); if(c&&c.value===WAIT_CLIENT) c.value=DONE_CLIENT; }
+  if(nid!==id) await libDelete(id);
+  renderProjectLibrary(); return nid;
+}
+async function markWaiting(id){
+  const rec=await libGet(id); if(!rec) return; rec.status='waiting'; if((rec.client||'').trim()===DONE_CLIENT) rec.client=WAIT_CLIENT; await libSave(rec); renderProjectLibrary();
+}
 function toggleProjectStatus(id){
   return libGet(id).then(rec=>{
     if(!rec) return null;
-    rec.status=(rec.status==='completed')?'in-progress':'completed';
+    rec.status=(rec.status==='completed')?((rec.client||'').trim()===WAIT_CLIENT?'waiting':(rec.client||'').trim()===DONE_CLIENT?'rendered':'in-progress'):'completed';
     return libSave(rec).then(()=>rec.status);
   });
 }
@@ -9976,12 +9997,13 @@ function renderProjectLibrary(){
     // TRUE total for that client, regardless of whatever filter happens
     // to be narrowing the visible rows right now.
     const allItemsUnfiltered=items;
+    { const sel=document.getElementById('projectStatusFilter'); if(sel) for(const [v,l] of [['waiting','⏳ Waiting to Render'],['rendered','🖨️ Rendered, Ready to Print']]){ const o=sel.querySelector(`option[value="${v}"]`), n=items.filter(x=>stageOf(x)===v).length; if(o) o.textContent=l+' ('+n+')'; } }
     if(projectSearchTerm){
       const term=projectSearchTerm.toLowerCase();
       items=items.filter(it=>(it.name||'').toLowerCase().includes(term) || (it.client||'').toLowerCase().includes(term));
     }
     if(projectStatusFilter!=='all'){
-      items=items.filter(it=>(it.status||'in-progress')===projectStatusFilter);
+      items=items.filter(it=>stageOf(it)===projectStatusFilter);
     }
     const searchCountEl=document.getElementById('projectSearchCount');
     if(searchCountEl){
@@ -9991,7 +10013,7 @@ function renderProjectLibrary(){
     if(!items.length){
       const filterActive=projectSearchTerm||projectStatusFilter!=='all';
       projectLibrary.innerHTML=filterActive
-        ? `<div class="lib-empty">No saved projects match${projectSearchTerm?` "${projectSearchTerm}"`:''}${projectStatusFilter!=='all'?` (${projectStatusFilter==='completed'?'completed':'in progress'} only)`:''}.</div>`
+        ? `<div class="lib-empty">No saved projects match${projectSearchTerm?` "${projectSearchTerm}"`:''}${projectStatusFilter!=='all'?` (${({completed:'completed',waiting:'waiting to render',rendered:'ready to print',todo:'to do',proof:'proof',approved:'approved'})[projectStatusFilter]||'in progress'} only)`:''}.</div>`
         : '<div class="lib-empty">No saved projects yet.</div>';
       return;
     }
@@ -10122,6 +10144,12 @@ function renderProjectLibrary(){
           .catch(err=>alert('Could not update that project\'s status.\n\n'+err));
       });
       nameEl.textContent=it.name; if(window.BQ_LABEL&&window.BQ_LABEL[it.status]){ const bb=document.createElement('span'); bb.className='bq-badge bq-'+it.status; bb.textContent=window.BQ_LABEL[it.status]; nameEl.appendChild(bb); }
+      { const st=stageOf(it); if(st==='waiting'||st==='rendered'){
+        const bb=document.createElement('span'); bb.className='bq-badge st-'+st; bb.textContent=st==='waiting'?'WAITING TO RENDER':'READY TO PRINT'; nameEl.appendChild(bb);
+        const sb=document.createElement('button'); sb.type='button'; sb.className='lib-btn lib-stage'; sb.textContent=st==='waiting'?'✓ Rendered':'↩ Not rendered'; sb.title=st==='waiting'?'Mark it rendered and ready to print. Sending its PDF to the Production Line does this by itself.':'Put it back in Waiting to Render';
+        sb.addEventListener('click',()=>(st==='waiting'?markRendered(it.id):markWaiting(it.id)).catch(err=>alert('Could not update that project.\n\n'+err)));
+        row.querySelector('.lib-load').after(sb);
+      } }
       nameEl.title='Double-click to rename';
       nameEl.style.cursor='text';
       nameEl.addEventListener('dblclick',()=>{
@@ -10869,7 +10897,7 @@ const SHOP_PREFIX_KEY='artStudioShopPrefixOn';
 function shoppingPrefix(){
   try{
     const cb=document.getElementById('shopPrefixOn'); if(cb && !cb.checked) return '';
-    const el=document.getElementById('projectClient'); const raw=el?String(el.value||''):'';
+    const el=document.getElementById('projectClient'); const raw=el?String(el.value||''):''; if([WAIT_CLIENT,DONE_CLIENT].includes(raw.trim())) return ''; // a stage, not a client
     const p=raw.replace(/\s+/g,'').replace(/[\\/:*?"<>|]/g,'').slice(0,40);
     return (!p || /^me$/i.test(p)) ? '' : p;
   }catch(e){ return ''; }
@@ -11130,6 +11158,7 @@ async function plAfterExport(label,payload){
     plSetStatus('Sending '+label+'…');
     const r=await plSend(payload);
     plSetStatus(r.ok?(r.message||('Sent '+label+'.')):('Not sent: '+r.message+' (the file was still saved on this computer).'),!r.ok);
+    if(r.ok&&payload.kind==='pdf'&&window.studioPdfSent){ const n=await window.studioPdfSent(); if(n) plSetStatus('PDF sent. "'+n+'" is now marked Rendered, Ready to Print.'); }
   }catch(e){}
 }
 function plSendShoppingList(name,text){ try{ return plAfterExport('shopping list',{kind:'list',name,text}); }catch(e){} }
@@ -11215,7 +11244,7 @@ const ABDD_WM_SRC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA1IAAAOECAMAAAC
     return t.replace(/\w\S*/g,w=>w.charAt(0).toUpperCase()+w.slice(1));
   }
   function canvasName(){
-    const typed=(typeof projectNameInput!=='undefined'&&projectNameInput)?String(projectNameInput.value||'').trim():'';
+    const typed=(typeof projectNameInput!=='undefined'&&projectNameInput)?plainName(projectNameInput.value).trim():'';
     return nameFromFile(photoName)||nameFromFile(window.__srcFileName)||typed||'';
   }
   function patternList(){
@@ -11402,7 +11431,7 @@ const ABDD_WM_SRC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA1IAAAOECAMAAAC
     const size=(w.text.match(/^Finished size:\s*([\d.]+)\s*x\s*([\d.]+)/m)||[]), dims=size.length?' '+Math.round(size[1])+'x'+Math.round(size[2]):'';
     try{
       const id='WAITING – '+w.name+dims;
-      await libSave({id,name:id,savedAt:when.toISOString(),data:w.data,client:'Waiting to Render'});
+      await libSave({id,name:id,savedAt:when.toISOString(),data:w.data,client:WAIT_CLIENT,status:'waiting'});
       try{ renderProjectLibrary(); }catch(e){}
       out.push('Saved Projects');
     }catch(e){}
@@ -11415,6 +11444,11 @@ const ABDD_WM_SRC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA1IAAAOECAMAAAC
     }
     return out;
   }
+  // A canvas whose PDF reached the Production Line is rendered: move it from Waiting to Render to Ready to Print.
+  window.studioPdfSent=async function(){
+    const [w,h]=getCanvasSizeIn(), ids=[autoSaveProjectId,'WAITING – '+canvasName()+' '+Math.round(w)+'x'+Math.round(h)];
+    for(const id of ids){ if(!id) continue; const n=await markRendered(id); if(n) return n; } return '';
+  };
   setInterval(()=>{ if(document.getElementById('shopBox')&&document.getElementById('shopBox').offsetParent!==null) refreshList(); },1500);
   function toBlob(c,q){ return new Promise(r=>c.toBlob(r,'image/jpeg',q)); }
   // Reserve voting: the same finished canvas, saved as a draft in a month's VIP vote. Next month is picked first,
@@ -11453,7 +11487,7 @@ const ABDD_WM_SRC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA1IAAAOECAMAAAC
       if(r.ok){
         const kept=await keepWaiting(w,r,vote), msg=status.textContent;
         if(!kept.length) say(msg.replace(/([^.!])$/,'$1.')+' But it could NOT be kept in Waiting to Render. Save this project yourself before closing it.',true);
-        else say(msg.replace(/([^.!])$/,'$1.')+' Kept in Waiting to Render ('+kept.join(' and ')+').'+(vaultOk?'':' The File Vault copy was skipped: choose or allow the vault folder first.'));
+        else say(msg.replace(/([^.!])$/,'$1.')+' A copy is in '+kept.join(' and ')+'. To find it, pick "Waiting to Render" in the Saved projects dropdown.'+(vaultOk?'':' The File Vault copy was skipped: choose or allow the vault folder first.'));
         photoIn.value=''; photo=null; photoName=''; autoCrop=false; lLast=null; preview(); $('shopSubject').value=''; $('shopScene').value=''; aiSetWarn(''); aiSay(''); aiPut=null; aiSeen.set(aiLast,null); seoPreview(); $('shopCategory').value=''; if(rSel.value==='__new'){ const n=rNew.value.trim(); rNew.value=''; rNew.style.display='none'; rLast=n; try{ localStorage.setItem('shopReserveLast',n); }catch(e){} rLoad(true); } }
     }catch(e){ say('Not sent: '+(e&&e.message||e),true); }
     btn.disabled=false; if(vBtn) vBtn.disabled=false;
