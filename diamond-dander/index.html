@@ -647,7 +647,7 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
   <button class="btn-out advanced-toggle-btn" id="recordBtn" title="Record a time-lapse of your canvas or a voice note, saved to a folder you choose (like one inside OneDrive)">● Record</button>
   <button class="btn-out advanced-toggle-btn" id="helpBtn" title="FAQ and tutorial videos">❓ Help</button>
   <button class="btn-out advanced-toggle-btn" id="quickBarBtn" title="Shows just your most-used tools in the sidebar. Everything else moves into a ☰ More Tools panel you can open, drag around, or move to a second monitor — same panel behavior as Upload Photo's pop-out.">⚡ Quick Bar: Off</button>
-  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-24d</span>
+  <span style="font-size:0.6rem;color:#ccc;align-self:center;white-space:nowrap" title="Confirms which copy of this file is currently running">build 2026-12-24e</span>
 </header>
 <nav class="mobile-quicknav" id="mobileQuickNav">
   <button type="button" data-target="uploadZone">📷 Photo</button>
@@ -827,7 +827,8 @@ body.dock-on .cleanup-panel{top:96px;bottom:84px;max-height:none;right:10px;widt
       <div id="pqList" style="max-height:300px;overflow:auto"></div>
       <div style="display:flex;gap:0.3rem;margin:0.35rem 0 0.3rem"><button type="button" class="lib-btn" id="pqAll" style="flex:1">Tick all</button><button type="button" class="lib-btn" id="pqNone" style="flex:1">Untick all</button><button type="button" class="lib-btn" id="pqUseSize" style="flex:2" title="Gives the checked images the size and settings set below" disabled>Use this size for checked</button></div>
       <div style="display:flex;gap:0.3rem"><button type="button" class="btn" id="pqPrint" style="flex:1;margin:0" disabled>🖨 Print checked (0)</button><button type="button" class="btn btn-out" id="pqPdf" style="flex:1;margin:0" disabled>⬇ PDF of checked (0)</button></div>
-      <div class="small-note" style="margin-top:0.3rem">Saved on this device. Printed images move to <b>Printed</b> so you can find and print them again.</div>
+      <div class="small-note" style="margin-top:0.3rem">Saved on this device. Printed images move to <b>Printed</b> so you can find and print them again. <b>↩</b> turns a printed design back into a design you can save.</div>
+      <div style="display:flex;gap:0.3rem;margin-top:0.3rem"><button type="button" class="lib-btn" id="pqBackup" style="flex:1" title="Save the whole print list to one file, to move it to another copy of the Studio or another device">⬇ Back up</button><label class="lib-btn" style="flex:1;text-align:center;cursor:pointer" title="Bring a print list backup file back in">⬆ Restore<input type="file" id="pqRestoreIn" accept=".json,application/json" style="display:none"></label></div>
     </div>
     <div id="piPanel" style="display:none;font-size:0.75rem">
       <canvas id="piPreview" style="width:100%;border:1px solid var(--border-strong);border-radius:4px;background:#fff;display:block;margin-bottom:0.4rem"></canvas>
@@ -15920,6 +15921,7 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
         <img src="${i.thumb}" alt="">
         <div class="pq-nm"><b>${esc(i.name)}</b><span>${esc(sizeText(i.v))}${i.v.mirror?' · mirrored':''}${i.status==='printed'&&i.printedAt?' · printed '+new Date(i.printedAt).toLocaleDateString():''}</span></div>
         <button type="button" class="lib-btn" data-a="open" title="Open it to check or change its size">Open</button>
+        <button type="button" class="lib-btn" data-a="redo" title="Read this printed design back into a real design you can edit and save">↩</button>
         <button type="button" class="lib-btn" data-a="ren" title="Rename">✏️</button>
         ${i.status==='printed'?'<button type="button" class="lib-btn" data-a="back" title="Move back to To print">↩</button>':''}
         <button type="button" class="lib-btn" data-a="del" title="Remove from the list">🗑</button></div>`).join('')
@@ -16074,6 +16076,82 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
         await addDesign({cols:d.grid.gridW,rows:d.grid.gridH,drillMM:(d.settings&&d.settings.drillMM)||2.8,indices:d.indices,palette:d.palette,symbolRank:d.symbolRank||{},scatter:d.scatterCells,symSet:d.settings&&d.settings.symSet,imported:!!d.importedDesign,flip:s.flip},String(r.name||r.id).replace(/\s*[–—]\s*/g,' '));
       });
     });
+    // ── Read a printed design back into a real design (exact DMC colors) ──
+    // Pictures made by "Print the design on the canvas" / "Add … to the print
+    // list" are drawn with a fixed grid: each drill is a square of one DMC
+    // color with its letter in the middle. Reading the corners of every square
+    // gives back each drill's exact color.
+    function gridOf(W,H){
+      for(let c=30;c>=8;c--){ const cols=(W-1)/(c+1), rows=(H-1)/(c+1);
+        if(Number.isInteger(cols)&&Number.isInteger(rows)&&cols>0&&rows>0&&c===Math.max(8,Math.min(30,Math.floor(12000/Math.max(cols,rows))-1))) return {cols,rows,cell:c}; }
+      return null;
+    }
+    async function designFromItem(it){
+      const im=await loadBlob(it.blob); const W=im.naturalWidth,H=im.naturalHeight; const g=gridOf(W,H);
+      if(!g){ URL.revokeObjectURL(im.src); throw new Error('this picture is a photo or artwork, not a design drawn by the Studio, so it has no drills to read back'); }
+      const c=document.createElement('canvas'); c.width=W; c.height=H; const cx=c.getContext('2d',{willReadFrequently:true}); cx.drawImage(im,0,0); URL.revokeObjectURL(im.src);
+      const px=cx.getImageData(0,0,W,H).data;
+      const byHex=new Map(); DMC_ENTRIES.forEach(e=>{ const h=String(e.hex||'').toLowerCase(); if(h&&!byHex.has(h)) byHex.set(h,e); });
+      const hx=(r,gg,b)=>'#'+[r,gg,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+      const S=g.cell+1, n=g.cols*g.rows, cellHex=new Array(n), exact=new Array(n);
+      for(let y=0;y<g.rows;y++) for(let x=0;x<g.cols;x++){
+        const x0=1+x*S, y0=1+y*S, pts=[[x0+1,y0+1],[x0+g.cell-2,y0+1],[x0+1,y0+g.cell-2],[x0+g.cell-2,y0+g.cell-2]];
+        const votes={}; let best=null;
+        for(const [a,b] of pts){ const i=(b*W+a)*4; const h=hx(px[i],px[i+1],px[i+2]); votes[h]=(votes[h]||0)+1; if(!best||votes[h]>votes[best]) best=h; }
+        const k=y*g.cols+x; cellHex[k]=best; exact[k]=byHex.has(best);
+      }
+      const used=new Map(); cellHex.forEach((h,k)=>{ if(exact[k]) used.set(h,byHex.get(h)); });
+      if(used.size===0||exact.filter(Boolean).length<n*0.5) throw new Error('the colors in this picture could not be read exactly (it may have been drawn in Preview mode or changed after printing)');
+      // Squares covered by a watermark etc.: closest of the colors this design uses.
+      const pal=[...used.entries()].map(([h,e])=>({h,e,rgb:hexToRgb(h)}));
+      const near=h=>{ const v=hexToRgb(h); let b=pal[0],bd=1e9; for(const p of pal){ const d=(p.rgb[0]-v[0])**2+(p.rgb[1]-v[1])**2+(p.rgb[2]-v[2])**2; if(d<bd){ bd=d; b=p; } } return b.h; };
+      const fin=cellHex.map((h,k)=>exact[k]?h:near(h));
+      const codes=[...new Set(fin.map(h=>used.get(h).code))].sort((a,b)=>(parseInt(a)||1e9)-(parseInt(b)||1e9)||String(a).localeCompare(String(b)));
+      const entries=codes.map(cd=>[...used.values()].find(e=>e.code===cd));
+      const idxOf=new Map(); fin.forEach(h=>{ if(!idxOf.has(h)) idxOf.set(h,codes.indexOf(used.get(h).code)); });
+      return {cols:g.cols,rows:g.rows,entries,indices:fin.map(h=>idxOf.get(h))};
+    }
+    async function openAsDesign(it){
+      let d; try{ d=await designFromItem(it); }catch(e){ alert('Can\'t make a design from "'+it.name+'": '+(e.message||e)); return; }
+      if(indices.length&&!confirm(`Open "${it.name}" (${d.cols} × ${d.rows}, ${d.entries.length} colors) as a design?\n\nIt replaces what's on the canvas right now, so save that first if you need it. Your saved projects aren't changed.`)) return;
+      const tum=Object.entries(TUMBLER_GRIDS).find(([k,[w,h]])=>w===d.cols&&h===d.rows);
+      const mm=tum?2.8:(drillMM||2.8);
+      try{ stopAutoSave(); }catch(e){}
+      sourceImage=null; try{ document.getElementById('cropZone').style.display='none'; uploadZone.style.display=''; }catch(e){}
+      const sr={}; d.entries.forEach((_,i)=>{ sr[i]=i; });
+      restoreProject({
+        app:'diamond-art-studio', version:1, image:null,
+        settings:{ sizePreset:tum?tum[0]:'custom', custWDrills:String(d.cols), custHDrills:String(d.rows), customUnitMode:'drills', drillMM:mm, mixedStone, mirrorMode:false, gridLines:true, showKeyColors:true, flipSymbols:!!(it.tumbler||tum) && document.getElementById('flipSymbols')?.checked },
+        appMode, uiMode, restrictPaletteEnabled:false, restrictedCodes:[],
+        grid:{gridW:d.cols,gridH:d.rows},
+        palette:d.entries.map(e=>hexToRgb(e.hex)),
+        dmcMatches:d.entries.map(e=>({code:e.code,name:e.name,hex:e.hex,rgb:hexToRgb(e.hex),catalogType:e.catalogType})),
+        symbolRank:sr, hiddenColors:[], scatterCells:[], hiddenColorCells:{}, indices:d.indices, importedDesign:true
+      });
+      try{ projectNameInput.value=it.name; }catch(e){}
+      flashShortcutToast(`↩ "${it.name}" is on the canvas: ${d.cols} × ${d.rows}, ${d.entries.length} colors. Tap Save to keep it.`,4500);
+      try{ document.getElementById('saveLibraryBtn')?.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){}
+    }
+    // ── Back up / restore the print list (to move it to another copy or device) ──
+    const toDataUrl=blob=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(blob); });
+    $('pqBackup')?.addEventListener('click',async()=>{
+      const all=await getAll(); if(!all.length){ alert('The print list is empty, so there is nothing to back up.'); return; }
+      const b=$('pqBackup'); b.disabled=true; b.textContent='⬇ Packing…';
+      try{
+        const out=[]; for(const it of all){ const o=Object.assign({},it); o.blob=await toDataUrl(it.blob); out.push(o); }
+        bqDownload(new Blob([JSON.stringify({app:'hlu-print-list',version:1,saved:new Date().toISOString(),items:out})],{type:'application/json'}),`Print list backup ${new Date().toLocaleDateString().replace(/\//g,'-')} (${out.length}).json`);
+      }catch(e){ alert('Could not back up: '+(e.message||e)); }
+      b.disabled=false; b.textContent='⬇ Back up';
+    });
+    $('pqRestoreIn')?.addEventListener('change',async e=>{
+      const f=e.target.files[0]; e.target.value=''; if(!f) return;
+      try{
+        const j=JSON.parse(await f.text()); if(j.app!=='hlu-print-list'||!Array.isArray(j.items)) throw new Error('that file is not a print list backup');
+        const have=new Set((await getAll()).map(i=>i.id)); let n=0;
+        for(const o of j.items){ if(have.has(o.id)) continue; o.blob=await (await fetch(o.blob)).blob(); await put(o); n++; }
+        await refresh(); alert(`✓ Restored ${n} image${n===1?'':'s'} into the print list.`+(j.items.length-n?` ${j.items.length-n} were already there.`:''));
+      }catch(err){ alert('Could not restore: '+(err.message||err)); }
+    });
     $('pqTabTodo').onclick=()=>{ tab='todo'; render(); }; $('pqTabDone').onclick=()=>{ tab='done'; render(); };
     $('pqSearch').addEventListener('input',render);
     $('pqAll').onclick=()=>{ $('pqList').querySelectorAll('.pq-row').forEach(r=>{ picked.add(r.dataset.id); r.querySelector('.pq-cb').checked=true; }); counts(); };
@@ -16089,6 +16167,7 @@ function addPdfWatermarks(pdf,x0,y0,w,h){
     $('pqList').addEventListener('click',async e=>{
       const b=e.target.closest('button[data-a]'); if(!b) return; const id=b.closest('.pq-row').dataset.id; const it=items.find(i=>i.id===id); if(!it) return;
       if(b.dataset.a==='open') openItem(id);
+      if(b.dataset.a==='redo') openAsDesign(it);
       if(b.dataset.a==='ren'){ const n=prompt('Name for this image:',it.name); if(n&&n.trim()){ it.name=n.trim(); await put(it); render(); } }
       if(b.dataset.a==='back'){ it.status='todo'; await put(it); render(); }
       if(b.dataset.a==='del'){ if(!confirm(`Remove "${it.name}" from the print list?`)) return; await del(id); picked.delete(id); if(cur===id) cur=null; await refresh(); }
